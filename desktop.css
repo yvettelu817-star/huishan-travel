@@ -1,0 +1,27 @@
+:root { color-scheme:light; }
+* { box-sizing:border-box; }
+body { margin:0; background:#e8eee6; }
+.presentation {
+  min-height:100dvh;
+  display:grid;
+  place-items:center;
+  padding:12px;
+  background:radial-gradient(ellipse at center,#faf9ee,#e2eae0);
+}
+.phone {
+  position:relative;
+  overflow:hidden;
+  border-radius:clamp(14px,3dvh,28px);
+  box-shadow:0 0 0 1px #244b3930,0 12px 40px #244b3926;
+  background:#fbf6e8;
+}
+.phone iframe {
+  display:block;
+  position:absolute;
+  inset:0 auto auto 0;
+  width:402px;
+  height:874px;
+  border:0;
+  transform:scale(var(--scale,1));
+  transform-origin:top left;
+}

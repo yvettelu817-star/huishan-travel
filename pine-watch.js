@@ -1,9 +1,28 @@
 import { readStops } from './journey-data.js'
 import { stages, createObservationRound } from './pine-diary/observation.js?v=one-question'
-import { famousPines, openCamera, stopCamera, capturePhoto, readPhoto, identifyPine } from './pine-diary/camera.js'
+import { famousPines, openCamera, stopCamera, capturePhoto, readPhoto, identifyPine } from './pine-diary/camera.js?v=full-screen'
 import { listPatrolRecords, savePatrolRecord } from './pine-diary/records.js?v=one-question'
 
 const game = document.querySelector('#patrol')
+const viewport = window.visualViewport
+const standalone = matchMedia('(display-mode: standalone)')
+function fitStage() {
+  const visible = Math.min(innerHeight, viewport?.height ?? innerHeight)
+  const full = window.screen.height
+  const gap = full - visible
+  const installed = standalone.matches || navigator.standalone === true
+  const useScreen = installed && full > window.screen.width &&
+    Math.abs(window.screen.width - innerWidth) <= 2 &&
+    (viewport?.scale ?? 1) === 1 && gap >= 0 && gap <= 100
+  document.documentElement.style.setProperty('--patrol-height', useScreen ? full + 'px' : '100dvh')
+  document.documentElement.style.setProperty('--patrol-extra', useScreen ? gap + 'px' : '0px')
+}
+window.addEventListener('resize',fitStage)
+window.addEventListener('pageshow',fitStage)
+viewport?.addEventListener('resize',fitStage)
+standalone.addEventListener('change',fitStage)
+fitStage()
+
 const dateLabel = new Intl.DateTimeFormat('zh-CN', { dateStyle:'long', timeZone:'Asia/Shanghai' })
 const byId = id => document.getElementById(id)
 const artRoot = './assets/pine-diary/'
@@ -12,6 +31,7 @@ const buttonArt = new Set(['start','history','map','healthy','abnormal','save'])
 const button = (label, id, style='') => `<button type="button" id="${id}" class="${style}${buttonArt.has(id) ? ' painted-button' : ''}">${buttonArt.has(id) ? art('btn-'+id,label) : label}</button>`
 const titleArt = { '守松日记':'diary', '松针观察':'needles', '树枝观察':'branches', '树皮观察':'bark', '名松地图':'map' }
 const wire = (id, fn) => byId(id).addEventListener('click', fn)
+let recognitionRequest
 let stream, cameraEpoch = 0, facing = 'environment', pendingPhoto, draft, round, feedbackTimer
 
 function releaseCamera() {
@@ -22,15 +42,16 @@ function releaseCamera() {
 function screen(name, title, body, back = cover) {
   releaseCamera()
   clearTimeout(feedbackTimer)
+  recognitionRequest?.abort()
   game.dataset.screen = name
-  game.innerHTML = `<header><button type="button" id="back" aria-label="返回"><img src="./ink/art/controls/back.png" alt=""></button><h1 tabindex="-1">${name === 'cover' || titleArt[title] ? art('title-' + (name === 'cover' ? 'cover' : titleArt[title]),title) : title}</h1></header>${body}`
+  game.innerHTML = `<header><button type="button" id="back" aria-label="返回">${art('clean-back','')}</button><h1 tabindex="-1">${name === 'cover' || titleArt[title] ? art('title-' + (name === 'cover' ? 'cover' : titleArt[title]),title) : title}</h1></header>${body}`
   game.scrollTop = 0
   wire('back', back)
   game.querySelector('h1').focus({ preventScroll:true })
 }
 function cover() {
   draft = pendingPhoto = round = null
-  screen('cover','守松日记',`<div class="cover-actions">${button('开始巡护','start','primary')}
+  screen('cover','守松日记',`<div class="cover-xiaobu">${art('xiaobu-diary','小布')}</div><div class="cover-actions">${button('开始巡护','start','primary')}
     <div class="row">${button('守松日记','history')}${button('名松图鉴','map')}</div></div>`,
     () => location.assign('./#route'))
   const unlocked = Boolean(readStops()['greeting-pine']?.time)
@@ -64,10 +85,12 @@ async function startPreview() {
 function camera() {
   pendingPhoto = null
   screen('camera','拍摄名松',`<video id="camera-video" autoplay muted playsinline></video>
-    <div class="finder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="camera-shade" aria-hidden="true"></div><div class="finder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div class="camera-actions">
-      <p>将名松完整收入取景框</p><p id="camera-status" role="status"></p>
-      <div class="row">${button('相册','album')}${button('拍摄','shutter','shutter')}${button('切换镜头','flip')}</div>
+      <p class="camera-hint">将名松完整收入取景框</p><p id="camera-status" role="status"></p>
+      <div class="row"><button type="button" id="album" aria-label="相册"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4"/><circle cx="22" cy="12" r="2"/><path d="m4 24 8-8 5 5 4-4 7 7"/></svg></button>
+      <button type="button" id="shutter" class="shutter" aria-label="拍摄"></button>
+      <button type="button" id="flip" aria-label="切换镜头"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 11a3 3 0 0 1 3-3h4l2-3h8l2 3h4a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z"/><path d="M11 16a6 6 0 0 1 10-2l2 2m0-4v4h-4m2 3a6 6 0 0 1-10 2l-2-2m0 4v-4h4"/></svg></button></div>
       <input id="file" type="file" accept="image/*" hidden>
     </div>
     <dialog id="recognition" aria-labelledby="recognition-title"></dialog>`)
@@ -99,28 +122,29 @@ async function confirmPhoto(photo) {
   const dialog = byId('recognition')
   if (!dialog || dialog.open || pendingPhoto) return
   pendingPhoto = photo
-  const recognized = await identifyPine(photo).catch(() => null)
-  if (!dialog.isConnected || pendingPhoto !== photo) return
-  dialog.innerHTML = `<h2 id="recognition-title">${recognized ? '发现名松！' : '确认名松'}</h2>
-    <img class="photo" alt="本轮拍摄的照片">
-    ${recognized ? '<p>名松识别成功</p>' : ''}
-    <label for="pine-select">确认本轮巡护对象</label>
-    <select id="pine-select">
-      <option value="">请选择名松</option>
-      ${famousPines.map(pine => `<option value="${pine.id}">${pine.name}</option>`).join('')}
-    </select>
+  recognitionRequest = new AbortController()
+  dialog.innerHTML = `<h2 id="recognition-title">正在确认名松</h2>
+    <img class="photo" alt="本轮拍摄的照片"><p id="recognition-status" role="status"></p>
     <p id="confirm-error" role="status"></p>
     ${button('开始检查','inspect','primary')}${button('重新拍摄','retake','text')}`
   dialog.querySelector('img').src = photo
-  byId('pine-select').value = recognized?.id ?? ''
+  byId('inspect').hidden = true
   wire('retake', () => dialog.close())
-  dialog.addEventListener('close', () => { pendingPhoto = null }, { once:true })
+  dialog.addEventListener('close', () => {
+    recognitionRequest?.abort()
+    pendingPhoto = null
+  }, { once:true })
+  dialog.showModal()
+  const pine = await identifyPine(photo, readStops()['greeting-pine']?.time ? 'greeting-pine' : null,
+    recognitionRequest.signal).catch(() => null)
+  if (!dialog.open || !dialog.isConnected || pendingPhoto !== photo) return
+  byId('recognition-title').textContent = pine?.source === 'photo' ? '发现名松！' : pine ? '本轮巡护对象' : '暂未认出名松'
+  byId('recognition-status').textContent = !pine
+    ? '请拍清整棵松树及周围景物后重试。'
+    : pine.name + (pine.source === 'photo' ? ' · 照片识别结果' : ' · 本轮迎客松打卡点')
+  if (!pine) return
+  byId('inspect').hidden = false
   wire('inspect', async () => {
-    const pine = famousPines.find(item => item.id === byId('pine-select').value)
-    if (!pine) {
-      byId('confirm-error').textContent = '请先选择名松。'
-      return
-    }
     const inspect = byId('inspect')
     inspect.disabled = true
     try {
@@ -128,7 +152,7 @@ async function confirmPhoto(photo) {
       if (!response.ok) throw new Error('无法加载题库。')
       const nextRound = createObservationRound(await response.json())
       if (!dialog.open || !dialog.isConnected) return
-      draft = { id:crypto.randomUUID(), pineId:pine.id, pineName:pine.name, photo, patrolledAt:new Date().toISOString() }
+      draft = { id:crypto.randomUUID(), pineId:pine.id, pineName:pine.name, recognitionSource:pine.source, photo, patrolledAt:new Date().toISOString() }
       round = nextRound
       observe()
     } catch (error) {
@@ -138,7 +162,6 @@ async function confirmPhoto(photo) {
       }
     }
   })
-  dialog.showModal()
 }
 
 function observe() {
@@ -148,7 +171,7 @@ function observe() {
   screen('observe', stage.label + '观察', `<ol class="steps">
       ${stages.map((item, i) => `<li ${i === stageIndex ? 'aria-current="step"' : ''}><span>${art('icon-'+item.id,'')}</span><b>${item.label}</b></li>`).join('')}
     </ol>
-    <div class="prompt"><img src="./assets/patrol/xiaobu-lookout.webp" alt="小布"><p>${stage.prompt}</p></div>
+    <div class="prompt">${art('xiaobu-diary','小布')}<p>${stage.prompt}</p></div>
     <figure class="specimen"><img alt="待判断的观察样本"><figcaption>观察 ${round.number}/3</figcaption></figure>
     <p id="feedback" role="status"></p>
     <div class="row">${button('健康','healthy','primary')}${button('需关注','abnormal')}</div>`)
@@ -187,7 +210,7 @@ function populateRecord(record) {
 }
 function writeDiary() {
   screen('write','守松日记',`<div class="notebook">${recordMarkup()}
-    <img class="writer" src="./assets/patrol/xiaobu-writing.webp" alt="小布">
+    <span class="writer">${art('xiaobu-diary','小布')}</span>
     <label class="painted-label" for="diary-note">${art('label-note','我的守松日记')}</label>
     <textarea id="diary-note" maxlength="2000" placeholder="今天在山间发现了什么？"></textarea>
     <p id="save-status" role="status"></p>${button('完成记录','save','primary')}</div>

@@ -1,3 +1,4 @@
+import { stages } from './observation.js'
 import { writeStop } from '../journey-data.js'
 
 function openDatabase() {
@@ -34,7 +35,7 @@ export async function listPatrolRecords(userId) {
 }
 
 export async function savePatrolRecord(record) {
-  if (!record.userId || !record.id || !record.completed || record.answers.length !== 9) {
+  if (!record.userId || !record.id || !record.completed || record.answers.length !== stages.length) {
     throw new Error('巡护记录尚未完成。')
   }
   await transact('readwrite', store => store.put(record))

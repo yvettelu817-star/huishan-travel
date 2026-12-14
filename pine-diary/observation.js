@@ -4,15 +4,6 @@ export const stages = [
   { id: 'bark', label: '树皮', prompt: '这块树皮健康吗？' }
 ]
 
-function shuffled(items, random) {
-  const result = [...items]
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[result[i], result[j]] = [result[j], result[i]]
-  }
-  return result
-}
-
 export function createObservationRound(bank, random = Math.random) {
   const ids = new Set()
   const images = new Set()
@@ -26,20 +17,20 @@ export function createObservationRound(bank, random = Math.random) {
     ids.add(item.id)
     images.add(item.image)
   }
-  const questions = stages.flatMap(stage => {
-    const candidates = shuffled(bank.filter(item => item.category === stage.id), random)
-    const healthy = candidates.find(item => item.answer === 'healthy')
-    const abnormal = candidates.find(item => item.answer === 'abnormal')
-    if (candidates.length < 3 || !healthy || !abnormal) throw new Error(stage.label + '题库需要至少三张不同照片，并包含两种答案。')
-    const third = candidates.find(item => item !== healthy && item !== abnormal)
-    return shuffled([healthy, abnormal, third], random)
+  const questions = stages.map(stage => {
+    const candidates = bank.filter(item => item.category === stage.id)
+    const healthy = candidates.filter(item => item.answer === 'healthy')
+    const abnormal = candidates.filter(item => item.answer === 'abnormal')
+    if (!healthy.length || !abnormal.length) throw new Error(stage.label + '题库需要包含两种答案。')
+    const pool = random() < .8 ? healthy : abnormal
+    return pool[Math.floor(random() * pool.length)]
   })
 
   const records = []
   let cursor = 0
   return {
     get current() { return questions[cursor] },
-    get number() { return cursor % 3 + 1 },
+    get number() { return cursor + 1 },
     get complete() { return cursor === questions.length },
     submit(answer) {
       const question = questions[cursor]

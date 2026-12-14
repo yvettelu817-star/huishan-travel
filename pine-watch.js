@@ -1,12 +1,16 @@
 import { readStops } from './journey-data.js'
-import { stages, createObservationRound } from './pine-diary/observation.js'
+import { stages, createObservationRound } from './pine-diary/observation.js?v=one-question'
 import { famousPines, openCamera, stopCamera, capturePhoto, readPhoto, identifyPine } from './pine-diary/camera.js'
-import { listPatrolRecords, savePatrolRecord } from './pine-diary/records.js'
+import { listPatrolRecords, savePatrolRecord } from './pine-diary/records.js?v=one-question'
 
 const game = document.querySelector('#patrol')
 const dateLabel = new Intl.DateTimeFormat('zh-CN', { dateStyle:'long', timeZone:'Asia/Shanghai' })
 const byId = id => document.getElementById(id)
-const button = (label, id, style='') => `<button type="button" id="${id}" class="${style}">${label}</button>`
+const artRoot = './assets/pine-diary/'
+const art = (name, alt) => `<img src="${artRoot}${name}.webp" alt="${alt}">`
+const buttonArt = new Set(['start','history','map','healthy','abnormal','save'])
+const button = (label, id, style='') => `<button type="button" id="${id}" class="${style}${buttonArt.has(id) ? ' painted-button' : ''}">${buttonArt.has(id) ? art('btn-'+id,label) : label}</button>`
+const titleArt = { '守松日记':'diary', '松针观察':'needles', '树枝观察':'branches', '树皮观察':'bark', '名松地图':'map' }
 const wire = (id, fn) => byId(id).addEventListener('click', fn)
 let stream, cameraEpoch = 0, facing = 'environment', pendingPhoto, draft, round, feedbackTimer
 
@@ -19,7 +23,7 @@ function screen(name, title, body, back = cover) {
   releaseCamera()
   clearTimeout(feedbackTimer)
   game.dataset.screen = name
-  game.innerHTML = `<header><button type="button" id="back" aria-label="返回"><img src="./ink/art/controls/back.png" alt=""></button><h1 tabindex="-1">${title}</h1></header>${body}`
+  game.innerHTML = `<header><button type="button" id="back" aria-label="返回"><img src="./ink/art/controls/back.png" alt=""></button><h1 tabindex="-1">${name === 'cover' || titleArt[title] ? art('title-' + (name === 'cover' ? 'cover' : titleArt[title]),title) : title}</h1></header>${body}`
   game.scrollTop = 0
   wire('back', back)
   game.querySelector('h1').focus({ preventScroll:true })
@@ -27,7 +31,7 @@ function screen(name, title, body, back = cover) {
 function cover() {
   draft = pendingPhoto = round = null
   screen('cover','守松日记',`<div class="cover-actions">${button('开始巡护','start','primary')}
-    <div class="row">${button('守松日记','history')}${button('名松地图','map')}</div></div>`,
+    <div class="row">${button('守松日记','history')}${button('名松图鉴','map')}</div></div>`,
     () => location.assign('./#route'))
   const unlocked = Boolean(readStops()['greeting-pine']?.time)
   byId('start').disabled = !unlocked
@@ -142,7 +146,7 @@ function observe() {
   const stageIndex = stages.findIndex(stage => stage.id === question.category)
   const stage = stages[stageIndex]
   screen('observe', stage.label + '观察', `<ol class="steps">
-      ${stages.map((item, i) => `<li ${i === stageIndex ? 'aria-current="step"' : ''}>${i < stageIndex ? '✓ ' : ''}${item.label}</li>`).join('')}
+      ${stages.map((item, i) => `<li ${i === stageIndex ? 'aria-current="step"' : ''}><span>${art('icon-'+item.id,'')}</span><b>${item.label}</b></li>`).join('')}
     </ol>
     <div class="prompt"><img src="./assets/patrol/xiaobu-lookout.webp" alt="小布"><p>${stage.prompt}</p></div>
     <figure class="specimen"><img alt="待判断的观察样本"><figcaption>观察 ${round.number}/3</figcaption></figure>
@@ -166,7 +170,7 @@ function observe() {
 function recordMarkup() {
   return `<img class="photo" id="record-photo" alt="本轮巡护的名松">
     <h2 id="record-name"></h2><p id="record-date"></p>
-    <section class="card scores-card"><h2>本轮观察记录</h2><ul id="scores"></ul></section>`
+    <section class="card scores-card"><h2 class="painted-label">${art('label-scores','本轮观察记录')}</h2><ul id="scores"></ul></section>`
 }
 function populateRecord(record) {
   byId('record-photo').src = record.photo
@@ -174,14 +178,17 @@ function populateRecord(record) {
   byId('record-date').textContent = dateLabel.format(new Date(record.patrolledAt))
   for (const stage of stages) {
     const item = document.createElement('li')
-    item.textContent = stage.label + ' ' + record.scores[stage.id] + '/3'
+    const samples = record.answers.filter(answer => answer.category === stage.id)
+    const stars = samples.length ? (samples.filter(answer => answer.correctAnswer === 'healthy').length * 2 >= samples.length ? 3 : 1) : 0
+    const status = stars === 3 ? '健康' : stars === 1 ? '需关注' : '无样本'
+    item.innerHTML = `${art('icon-'+stage.id,'')}<span>${stage.label} <small>${status}</small></span><span class="stars" aria-label="${status}，${stars}星">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</span>`
     byId('scores').append(item)
   }
 }
 function writeDiary() {
   screen('write','守松日记',`<div class="notebook">${recordMarkup()}
     <img class="writer" src="./assets/patrol/xiaobu-writing.webp" alt="小布">
-    <label for="diary-note">我的守松日记</label>
+    <label class="painted-label" for="diary-note">${art('label-note','我的守松日记')}</label>
     <textarea id="diary-note" maxlength="2000" placeholder="今天在山间发现了什么？"></textarea>
     <p id="save-status" role="status"></p>${button('完成记录','save','primary')}</div>
     <dialog id="success" aria-labelledby="success-title"><h2 id="success-title">✓ 巡护完成！</h2>
@@ -244,6 +251,7 @@ function detail(record, back) {
   screen('detail','守松日记',`${recordMarkup()}<section class="card"><h2>我的守松日记</h2><p id="note"></p></section>`,back)
   populateRecord(record)
   byId('note').textContent = record.note
+  byId('note').tabIndex = 0
 }
 async function map() {
   screen('map','名松地图','<div id="map-nodes"></div><p id="map-status" role="status"></p><section id="pine-info" class="card" hidden></section>')

@@ -200,7 +200,10 @@ function populateRecord(record) {
   const date = new Date(record.patrolledAt)
   const time = byId('record-date')
   time.dateTime = record.patrolledAt
-  time.textContent = cardDateLabel.format(date)
+  const { month, day } = Object.fromEntries(cardDateLabel.formatToParts(date)
+    .filter(part => part.type === 'month' || part.type === 'day')
+    .map(part => [part.type,part.value]))
+  time.textContent = month + '月' + day + '日'
   time.setAttribute('aria-label',dateLabel.format(date))
   for (const stage of stages) {
     const item = document.createElement('li')

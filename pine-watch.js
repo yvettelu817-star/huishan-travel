@@ -1,260 +1,279 @@
-import { fitGameStage } from './fit-game-stage.js?v=fixed-stage'
-import { readStops, writeStop } from './journey-data.js'
+import { readStops } from './journey-data.js'
+import { stages, createObservationRound } from './pine-diary/observation.js'
+import { famousPines, openCamera, stopCamera, capturePhoto, readPhoto, identifyPine } from './pine-diary/camera.js'
+import { listPatrolRecords, savePatrolRecord } from './pine-diary/records.js'
 
-const byId = id => document.getElementById('pine-' + id)
-const main = byId('main')
-fitGameStage(main, () => byId(main.dataset.page || 'intro'))
-const input = byId('file')
-const preview = byId('preview')
-const start = byId('start')
-const status = byId('status')
-const choices = [...byId('choices').querySelectorAll('button')]
-const outcomes = ['无异常', '需关注，下一班复查。', '模拟上报，交班时说明。']
+const game = document.querySelector('#patrol')
+const dateLabel = new Intl.DateTimeFormat('zh-CN', { dateStyle:'long', timeZone:'Asia/Shanghai' })
+const byId = id => document.getElementById(id)
+const button = (label, id, style='') => `<button type="button" id="${id}" class="${style}">${label}</button>`
+const wire = (id, fn) => byId(id).addEventListener('click', fn)
+let stream, cameraEpoch = 0, facing = 'environment', pendingPhoto, draft, round, feedbackTimer
 
-const [branch, needles, bark] = [
-  {
-    name: '枝条',
-    art: ['branch', 'branch-droop', 'branch-break'],
-    instruction: '看看枝条的形态，留意分叉处有没有变化。',
-    observations: ['分叉处完整，与上一班一致。', '小枝比上一班略向下垂，分叉处仍然完整。', '一根小枝出现新的浅色断口。']
-  },
-  {
-    name: '松针',
-    art: ['needles', 'needles-amber'],
-    instruction: '看看松针的颜色，留意哪一簇和上一班不同。',
-    observations: ['松针颜色均匀，与上一班一致。', '右侧针尖偏黄，邻近松针保持绿色。', '']
-  },
-  {
-    name: '树皮',
-    art: ['bark', 'bark-seam'],
-    instruction: '看看树皮的纹理，留意原有浅纹有没有延长。',
-    observations: ['浅纹位置和长度与上一班一致。', '浅纹较上一班延长，周围没有剥落。', '']
-  }
-]
-
-const checks = [needles, branch, bark]
-
-let photoUrl
-let index = 0
-let cases = []
-let recorded = []
-let comparing = false
-
-function clearPhoto() {
-  if (photoUrl) URL.revokeObjectURL(photoUrl)
-  photoUrl = undefined
-  byId('diary-photo').removeAttribute('src')
-  byId('diary-frame').hidden = true
-  preview.removeAttribute('src')
-  preview.hidden = true
-  start.disabled = true
+function releaseCamera() {
+  cameraEpoch++
+  stopCamera(stream)
+  stream = null
+}
+function screen(name, title, body, back = cover) {
+  releaseCamera()
+  clearTimeout(feedbackTimer)
+  game.dataset.screen = name
+  game.innerHTML = `<header><button type="button" id="back" aria-label="返回"><img src="./ink/art/controls/back.png" alt=""></button><h1 tabindex="-1">${title}</h1></header>${body}`
+  game.scrollTop = 0
+  wire('back', back)
+  game.querySelector('h1').focus({ preventScroll:true })
+}
+function cover() {
+  draft = pendingPhoto = round = null
+  screen('cover','守松日记',`<div class="cover-actions">${button('开始巡护','start','primary')}
+    <div class="row">${button('守松日记','history')}${button('名松地图','map')}</div></div>`,
+    () => location.assign('./#route'))
+  const unlocked = Boolean(readStops()['greeting-pine']?.time)
+  byId('start').disabled = !unlocked
+  if (!unlocked) byId('start').title = '迎客松打卡后解锁'
+  wire('start', camera)
+  wire('history', history)
+  wire('map', map)
 }
 
-function showPinePage(page, focus) {
-  for (const id of ['intro', 'route', 'setup', 'inspect', 'report']) byId(id).hidden = id !== page
-  byId('inspect-header').hidden = page !== 'inspect'
-  byId('report-header').hidden = page !== 'report'
-  byId('report-actions').hidden = page !== 'report'
-  byId('main').dataset.page = page
-  byId('main').scrollTop = 0
-  if (focus) byId(focus).focus()
-}
-
-byId('route-link').addEventListener('click', () => showPinePage('route', 'route-title'))
-byId('photo-link').addEventListener('click', () => showPinePage('setup', 'setup-title'))
-byId('back').addEventListener('click', event => {
-  if (!byId('setup').hidden) {
-    event.preventDefault()
-    showPinePage('route', 'route-title')
-  } else if (!byId('route').hidden) {
-    event.preventDefault()
-    showPinePage('intro', 'route-link')
-  }
-})
-
-
-const library = byId('library')
-for (const shortcut of document.querySelectorAll('[data-pine-tool]')) {
-  shortcut.addEventListener('click', () => {
-    let diary
-    try {
-      diary = JSON.parse(localStorage.getItem('huishan-pine-diary') ?? 'null')
-    } catch {
-      // The library can still show its empty state.
-    }
-    const completed = Boolean(readStops()['east-gate']?.completed)
-    const tool = shortcut.dataset.pineTool
-    const entries = {
-      diary: Array.isArray(diary?.recorded)
-        ? [diary.date, ...diary.recorded, diary.outcome]
-        : ['完成一次巡护后，这里会显示最近一篇日记。'],
-      collection: completed ? ['松针', '枝条', '树皮'] : ['完成第一次巡护，收集松针、枝条和树皮。'],
-      achievement: [completed ? '已达成 · 初次巡护' : '初次巡护 · 等待完成']
-    }
-    byId('library-title').textContent = shortcut.textContent.trim()
-    byId('library-items').replaceChildren(...entries[tool].map(value => {
-      const row = document.createElement('li')
-      row.textContent = value
-      return row
-    }))
-    library.showModal()
-  })
-}
-
-byId('select').addEventListener('click', () => input.click())
-input.addEventListener('change', () => {
-  const file = input.files[0]
-  if (!file) return
-  input.value = ''
-  clearPhoto()
-  status.textContent = '正在读取照片…'
-  const url = URL.createObjectURL(file)
-  photoUrl = url
-  const image = new Image()
-  image.src = url
-  void image.decode().then(() => {
-    if (photoUrl !== url) return
-    preview.src = url
-    preview.hidden = false
-    start.disabled = false
-    byId('select').textContent = '更换照片'
-    status.textContent = ''
-  }).catch(() => {
-    if (photoUrl !== url) return
-    clearPhoto()
-    byId('select').textContent = '选择照片'
-    status.textContent = '无法打开这张图片，请换一张 JPG、PNG 或 WebP 照片。'
-  })
-})
-
-start.addEventListener('click', () => {
-  if (start.disabled || !photoUrl) return
-  beginRound()
-})
-
-window.addEventListener('pagehide', event => {
-  if (!event.persisted) clearPhoto()
-})
-
-function drawDetail(variant) {
-  const { art } = checks[index]
-  return `<img class="pine-specimen" src="./assets/patrol/${art[variant]}.webp" alt="">`
-}
-
-function showDetail() {
-  const part = checks[index]
-  byId('track').innerHTML = Array.from({ length: 4 }, (_, i) => i <= index ? '<i class="is-current"></i>' : '<i></i>').join('')
-  byId('progress').textContent = (index + 1) + ' / 4'
-  byId('part').textContent = '检查' + part.name
-  byId('instruction').textContent = part.instruction
-  byId('feedback').textContent = ''
-  byId('next').hidden = true
-  byId('next').textContent = index === checks.length - 1 ? '写入日记' : '下一处'
-  for (const choice of choices) {
-    choice.disabled = false
-    choice.setAttribute('aria-pressed', 'false')
-  }
-  comparing = false
-  updateComparison()
-  byId('main').scrollTop = 0
-  byId('part').focus({ preventScroll: true })
-}
-
-function updateComparison() {
-  const button = byId('compare')
-  button.setAttribute('aria-pressed', String(comparing))
-  byId('compare-label').textContent = comparing ? '返回本次巡护' : '对照上一班'
-  const lens = comparing ? '' : '<span class="pine-lens">' + drawDetail(cases[index]) + '</span>'
-  const current = '<figure><figcaption>本次 · 模拟巡护</figcaption>' + drawDetail(cases[index]) + lens + '</figure>'
-  const previous = comparing ? '<figure><figcaption>上一班</figcaption>' + drawDetail(0) + '</figure>' : ''
-  byId('scene').classList.toggle('is-comparing', comparing)
-  byId('scene').innerHTML = current + previous
-}
-
-const possibleRounds = checks.reduce((rounds, check) =>
-  rounds.flatMap(round => check.art.map((_, variant) => [...round, variant])), [[]])
-const previousRoundKey = 'huishan-pine-last-round'
-
-function beginRound() {
-  index = 0
-  recorded = []
-  let previous = cases.join(',')
-  if (!previous) {
-    try {
-      previous = localStorage.getItem(previousRoundKey) ?? ''
-    } catch {
-      // Consecutive rounds are still tracked while the game stays open.
-    }
-  }
-  const eligible = possibleRounds.filter(round => round.join(',') !== previous)
-  cases = eligible[Math.floor(Math.random() * eligible.length)]
+async function startPreview() {
+  releaseCamera()
+  const epoch = cameraEpoch
+  const video = byId('camera-video')
+  byId('shutter').disabled = true
+  byId('camera-status').textContent = ''
   try {
-    localStorage.setItem(previousRoundKey, cases.join(','))
+    const next = await openCamera(facing)
+    if (epoch !== cameraEpoch) return stopCamera(next)
+    stream = next
+    video.srcObject = next
+    await video.play()
+    if (epoch === cameraEpoch) byId('shutter').disabled = false
   } catch {
-    // Continue with the round already selected in memory.
+    if (epoch === cameraEpoch) {
+      releaseCamera()
+      byId('camera-status').textContent = '相机暂不可用，可以从相册上传照片。'
+    }
   }
-  showPinePage('inspect')
-  showDetail()
+}
+function camera() {
+  pendingPhoto = null
+  screen('camera','拍摄名松',`<video id="camera-video" autoplay muted playsinline></video>
+    <div class="finder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="camera-actions">
+      <p>将名松完整收入取景框</p><p id="camera-status" role="status"></p>
+      <div class="row">${button('相册','album')}${button('拍摄','shutter','shutter')}${button('切换镜头','flip')}</div>
+      <input id="file" type="file" accept="image/*" hidden>
+    </div>
+    <dialog id="recognition" aria-labelledby="recognition-title"></dialog>`)
+  wire('album', () => byId('file').click())
+  wire('shutter', () => {
+    try { void confirmPhoto(capturePhoto(byId('camera-video'))) }
+    catch { byId('camera-status').textContent = '相机还没准备好，请稍后重试。' }
+  })
+  wire('flip', () => {
+    facing = facing === 'environment' ? 'user' : 'environment'
+    void startPreview()
+  })
+  byId('file').addEventListener('change', async event => {
+    const file = event.target.files[0]
+    event.target.value = ''
+    if (!file) return
+    const screenInput = event.target
+    try {
+      const photo = await readPhoto(file)
+      if (screenInput.isConnected) await confirmPhoto(photo)
+    } catch {
+      if (screenInput.isConnected) byId('camera-status').textContent = '这张照片无法读取，请换一张。'
+    }
+  })
+  void startPreview()
 }
 
-byId('compare').addEventListener('click', () => {
-  comparing = !comparing
-  updateComparison()
-})
-for (const choice of choices) {
-  choice.addEventListener('click', () => {
-    const correct = cases[index] === Number(choice.dataset.answer)
-    const clue = checks[index].observations[cases[index]]
-    byId('feedback').textContent = correct ? '已记录。' : '再看看细节，也可以对照上一班。'
-    if (!correct) return
-    for (const option of choices) option.disabled = true
-    choice.setAttribute('aria-pressed', 'true')
-    recorded.push(checks[index].name + '｜' + clue)
-    byId('next').hidden = false
-    byId('next').focus({ preventScroll: true })
-    byId('next').scrollIntoView({ block: 'nearest' })
+async function confirmPhoto(photo) {
+  const dialog = byId('recognition')
+  if (!dialog || dialog.open || pendingPhoto) return
+  pendingPhoto = photo
+  const recognized = await identifyPine(photo).catch(() => null)
+  if (!dialog.isConnected || pendingPhoto !== photo) return
+  dialog.innerHTML = `<h2 id="recognition-title">${recognized ? '发现名松！' : '确认名松'}</h2>
+    <img class="photo" alt="本轮拍摄的照片">
+    ${recognized ? '<p>名松识别成功</p>' : ''}
+    <label for="pine-select">确认本轮巡护对象</label>
+    <select id="pine-select">
+      <option value="">请选择名松</option>
+      ${famousPines.map(pine => `<option value="${pine.id}">${pine.name}</option>`).join('')}
+    </select>
+    <p id="confirm-error" role="status"></p>
+    ${button('开始检查','inspect','primary')}${button('重新拍摄','retake','text')}`
+  dialog.querySelector('img').src = photo
+  byId('pine-select').value = recognized?.id ?? ''
+  wire('retake', () => dialog.close())
+  dialog.addEventListener('close', () => { pendingPhoto = null }, { once:true })
+  wire('inspect', async () => {
+    const pine = famousPines.find(item => item.id === byId('pine-select').value)
+    if (!pine) {
+      byId('confirm-error').textContent = '请先选择名松。'
+      return
+    }
+    const inspect = byId('inspect')
+    inspect.disabled = true
+    try {
+      const response = await fetch('./pine-diary/questions.json')
+      if (!response.ok) throw new Error('无法加载题库。')
+      const nextRound = createObservationRound(await response.json())
+      if (!dialog.open || !dialog.isConnected) return
+      draft = { id:crypto.randomUUID(), pineId:pine.id, pineName:pine.name, photo, patrolledAt:new Date().toISOString() }
+      round = nextRound
+      observe()
+    } catch (error) {
+      if (dialog.isConnected) {
+        byId('confirm-error').textContent = error.message
+        inspect.disabled = false
+      }
+    }
+  })
+  dialog.showModal()
+}
+
+function observe() {
+  const question = round.current
+  const stageIndex = stages.findIndex(stage => stage.id === question.category)
+  const stage = stages[stageIndex]
+  screen('observe', stage.label + '观察', `<ol class="steps">
+      ${stages.map((item, i) => `<li ${i === stageIndex ? 'aria-current="step"' : ''}>${i < stageIndex ? '✓ ' : ''}${item.label}</li>`).join('')}
+    </ol>
+    <div class="prompt"><img src="./assets/patrol/xiaobu-lookout.webp" alt="小布"><p>${stage.prompt}</p></div>
+    <figure class="specimen"><img alt="待判断的观察样本"><figcaption>观察 ${round.number}/3</figcaption></figure>
+    <p id="feedback" role="status"></p>
+    <div class="row">${button('健康','healthy','primary')}${button('需关注','abnormal')}</div>`)
+  game.querySelector('.specimen img').src = question.image
+  for (const choice of ['healthy','abnormal']) wire(choice, () => {
+    const result = round.submit(choice)
+    if (!result) return
+    for (const id of ['healthy','abnormal']) byId(id).disabled = true
+    byId('feedback').textContent = (result.correct ? '判断正确。' : '这次判断有偏差。') + question.explanation
+    feedbackTimer = setTimeout(() => {
+      round.advance()
+      if (!round.complete) return observe()
+      Object.assign(draft, round.summary())
+      writeDiary()
+    }, 2400)
   })
 }
-byId('next').addEventListener('click', () => {
-  if (recorded.length !== index + 1) return
-  if (++index < checks.length) {
-    showDetail()
-    return
-  }
-  const date = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'long', timeZone: 'Asia/Shanghai' }).format(new Date())
-  const severity = Math.max(...cases)
-  const outcome = outcomes[severity]
-  const health = byId('health')
-  health.dataset.severity = String(severity)
-  health.setAttribute('aria-label', '松树状态：' + ['正常', '需关注', '上报'][severity])
-  byId('date').textContent = date + ' · 玉屏楼'
-  byId('outcome').textContent = outcome
-  if (photoUrl) {
-    byId('diary-photo').src = photoUrl
-    byId('diary-frame').hidden = false
-  }
-  byId('records').replaceChildren(...recorded.map(text => {
+
+function recordMarkup() {
+  return `<img class="photo" id="record-photo" alt="本轮巡护的名松">
+    <h2 id="record-name"></h2><p id="record-date"></p>
+    <section class="card scores-card"><h2>本轮观察记录</h2><ul id="scores"></ul></section>`
+}
+function populateRecord(record) {
+  byId('record-photo').src = record.photo
+  byId('record-name').textContent = record.pineName
+  byId('record-date').textContent = dateLabel.format(new Date(record.patrolledAt))
+  for (const stage of stages) {
     const item = document.createElement('li')
-    item.textContent = text
-    return item
-  }))
-  try {
-    writeStop('east-gate', { completed: true })
-    localStorage.setItem('huishan-pine-diary', JSON.stringify({ date, recorded, outcome }))
-    byId('save-status').textContent = ''
-  } catch {
-    byId('save-status').textContent = '日记已生成，当前浏览器未能保存记录。'
+    item.textContent = stage.label + ' ' + record.scores[stage.id] + '/3'
+    byId('scores').append(item)
   }
-  showPinePage('report', 'report-title')
-})
-
-byId('again').addEventListener('click', beginRound)
-
-if (!readStops()['greeting-pine']?.time) {
-  byId('photo-link').disabled = true
-  const message = document.createElement('p')
-  message.className = 'game-route-lock'
-  byId('map-actions').after(message)
-  byId('upload').hidden = true
-  message.textContent = '请先在路线页完成迎客松打卡。'
 }
+function writeDiary() {
+  screen('write','守松日记',`<div class="notebook">${recordMarkup()}
+    <img class="writer" src="./assets/patrol/xiaobu-writing.webp" alt="小布">
+    <label for="diary-note">我的守松日记</label>
+    <textarea id="diary-note" maxlength="2000" placeholder="今天在山间发现了什么？"></textarea>
+    <p id="save-status" role="status"></p>${button('完成记录','save','primary')}</div>
+    <dialog id="success" aria-labelledby="success-title"><h2 id="success-title">✓ 巡护完成！</h2>
+    <p>本次守松日记已保存</p>${button('查看日记','view','primary')}${button('返回首页','home','text')}</dialog>`)
+  populateRecord(draft)
+  const save = byId('save')
+  wire('save', async () => {
+    if (save.disabled) return
+    save.disabled = true
+    byId('back').disabled = true
+    try {
+      const record = { ...draft, userId:localUserId(), note:byId('diary-note').value.trim(), completed:true }
+      await savePatrolRecord(record)
+      wire('view', () => detail(record, history))
+      wire('home', cover)
+      byId('success').addEventListener('cancel', event => event.preventDefault())
+      byId('success').showModal()
+    } catch {
+      byId('save-status').textContent = '日记暂未保存，请重试。'
+      save.disabled = false
+      byId('back').disabled = false
+    }
+  })
+}
+function localUserId() {
+  const key = 'huishan-patrol-local-user'
+  let id = localStorage.getItem(key)
+  if (!id) {
+    id = crypto.randomUUID()
+    localStorage.setItem(key,id)
+  }
+  return id
+}
+async function loadRecords(target) {
+  try { return await listPatrolRecords(localUserId()) }
+  catch {
+    if (target.isConnected) target.textContent = '暂时无法读取日记，请稍后重试。'
+    return null
+  }
+}
+async function history() {
+  screen('history','守松日记','<p id="count" role="status"></p><ul id="records"></ul>')
+  const count = byId('count')
+  const records = await loadRecords(count)
+  if (!records || !count.isConnected) return
+  count.textContent = '已记录 ' + records.length + ' 篇'
+  for (const record of records) {
+    const item = document.createElement('li')
+    const control = document.createElement('button')
+    control.innerHTML = '<img alt=""><span></span><time></time><b aria-hidden="true">›</b>'
+    control.querySelector('img').src = record.photo
+    control.querySelector('span').textContent = record.pineName
+    control.querySelector('time').textContent = dateLabel.format(new Date(record.patrolledAt))
+    control.addEventListener('click', () => detail(record, history))
+    item.append(control)
+    byId('records').append(item)
+  }
+}
+function detail(record, back) {
+  screen('detail','守松日记',`${recordMarkup()}<section class="card"><h2>我的守松日记</h2><p id="note"></p></section>`,back)
+  populateRecord(record)
+  byId('note').textContent = record.note
+}
+async function map() {
+  screen('map','名松地图','<div id="map-nodes"></div><p id="map-status" role="status"></p><section id="pine-info" class="card" hidden></section>')
+  const status = byId('map-status')
+  const records = await loadRecords(status)
+  if (!records || !status.isConnected) return
+  const positions = [[26,29],[33,55],[67,36],[68,67]]
+  for (const [i, pine] of famousPines.entries()) {
+    const record = records.find(item => item.pineId === pine.id)
+    const node = document.createElement('button')
+    node.className = record ? 'visited' : 'locked'
+    const [x, y] = positions[i]
+    node.style.setProperty('--x', x + '%')
+    node.style.setProperty('--y', y + '%')
+    node.textContent = (record ? '✓ ' : '🔒 ') + pine.name
+    node.setAttribute('aria-label', pine.name + '，' + (record ? '已巡护' : '待探索'))
+    node.addEventListener('click', () => {
+      const info = byId('pine-info')
+      info.hidden = false
+      info.innerHTML = `<h2>${pine.name}</h2><p>${record ? '已巡护' : '待探索'}</p>`
+      if (record) {
+        info.insertAdjacentHTML('beforeend', button('查看日记','map-view','primary'))
+        wire('map-view', () => detail(record, map))
+      }
+    })
+    byId('map-nodes').append(node)
+  }
+}
+window.addEventListener('pagehide', releaseCamera)
+window.addEventListener('pageshow', event => {
+  if (event.persisted && game.dataset.screen === 'camera') void startPreview()
+})
+cover()

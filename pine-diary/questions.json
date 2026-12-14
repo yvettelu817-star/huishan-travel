@@ -1,0 +1,314 @@
+[
+  {
+    "id": "branches-healthy-01",
+    "category": "branches",
+    "image": "./assets/pine-diary/branches/healthy/01.webp",
+    "answer": "healthy",
+    "feature": "枝条完整，松针簇分布自然。",
+    "explanation": "枝条完整，松针簇分布自然。 这个样本可判断为健康。"
+  },
+  {
+    "id": "branches-healthy-02",
+    "category": "branches",
+    "image": "./assets/pine-diary/branches/healthy/02.webp",
+    "answer": "healthy",
+    "feature": "枝条完整，松针簇分布自然。",
+    "explanation": "枝条完整，松针簇分布自然。 这个样本可判断为健康。"
+  },
+  {
+    "id": "branches-healthy-03",
+    "category": "branches",
+    "image": "./assets/pine-diary/branches/healthy/03.webp",
+    "answer": "healthy",
+    "feature": "枝条完整，松针簇分布自然。",
+    "explanation": "枝条完整，松针簇分布自然。 这个样本可判断为健康。"
+  },
+  {
+    "id": "branches-healthy-04",
+    "category": "branches",
+    "image": "./assets/pine-diary/branches/healthy/04.webp",
+    "answer": "healthy",
+    "feature": "枝条完整，松针簇分布自然。",
+    "explanation": "枝条完整，松针簇分布自然。 这个样本可判断为健康。"
+  },
+  {
+    "id": "branches-healthy-05",
+    "category": "branches",
+    "image": "./assets/pine-diary/branches/healthy/05.webp",
+    "answer": "healthy",
+    "feature": "枝条完整，松针簇分布自然。",
+    "explanation": "枝条完整，松针簇分布自然。 这个样本可判断为健康。"
+  },
+  {
+    "id": "branches-healthy-06",
+    "category": "branches",
+    "image": "./assets/pine-diary/branches/healthy/06.webp",
+    "answer": "healthy",
+    "feature": "枝条完整，松针簇分布自然。",
+    "explanation": "枝条完整，松针簇分布自然。 这个样本可判断为健康。"
+  },
+  {
+    "id": "bark-healthy-01",
+    "category": "bark",
+    "image": "./assets/pine-diary/bark/healthy/01.webp",
+    "answer": "healthy",
+    "feature": "灰褐色鳞片和自然纵裂是成熟松树树皮常见特征。",
+    "explanation": "灰褐色鳞片和自然纵裂是成熟松树树皮常见特征。 这个样本可判断为健康。"
+  },
+  {
+    "id": "bark-healthy-02",
+    "category": "bark",
+    "image": "./assets/pine-diary/bark/healthy/02.webp",
+    "answer": "healthy",
+    "feature": "灰褐色鳞片和自然纵裂是成熟松树树皮常见特征。",
+    "explanation": "灰褐色鳞片和自然纵裂是成熟松树树皮常见特征。 这个样本可判断为健康。"
+  },
+  {
+    "id": "bark-healthy-03",
+    "category": "bark",
+    "image": "./assets/pine-diary/bark/healthy/03.webp",
+    "answer": "healthy",
+    "feature": "灰褐色鳞片和自然纵裂是成熟松树树皮常见特征。",
+    "explanation": "灰褐色鳞片和自然纵裂是成熟松树树皮常见特征。 这个样本可判断为健康。"
+  },
+  {
+    "id": "bark-healthy-04",
+    "category": "bark",
+    "image": "./assets/pine-diary/bark/healthy/04.webp",
+    "answer": "healthy",
+    "feature": "灰褐色鳞片和自然纵裂是成熟松树树皮常见特征。",
+    "explanation": "灰褐色鳞片和自然纵裂是成熟松树树皮常见特征。 这个样本可判断为健康。"
+  },
+  {
+    "id": "bark-healthy-05",
+    "category": "bark",
+    "image": "./assets/pine-diary/bark/healthy/05.webp",
+    "answer": "healthy",
+    "feature": "灰褐色鳞片和自然纵裂是成熟松树树皮常见特征。",
+    "explanation": "灰褐色鳞片和自然纵裂是成熟松树树皮常见特征。 这个样本可判断为健康。"
+  },
+  {
+    "id": "bark-healthy-06",
+    "category": "bark",
+    "image": "./assets/pine-diary/bark/healthy/06.webp",
+    "answer": "healthy",
+    "feature": "灰褐色鳞片和自然纵裂是成熟松树树皮常见特征。",
+    "explanation": "灰褐色鳞片和自然纵裂是成熟松树树皮常见特征。 这个样本可判断为健康。"
+  },
+  {
+    "id": "bark-abnormal-01",
+    "category": "bark",
+    "image": "./assets/pine-diary/bark/abnormal/01.webp",
+    "answer": "abnormal",
+    "feature": "破损处露出浅色木质部。",
+    "explanation": "破损处露出浅色木质部。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "bark-abnormal-02",
+    "category": "bark",
+    "image": "./assets/pine-diary/bark/abnormal/02.webp",
+    "answer": "abnormal",
+    "feature": "树皮有明显擦伤，露出下层组织。",
+    "explanation": "树皮有明显擦伤，露出下层组织。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "bark-abnormal-03",
+    "category": "bark",
+    "image": "./assets/pine-diary/bark/abnormal/03.webp",
+    "answer": "abnormal",
+    "feature": "撕裂和翘起范围明显。",
+    "explanation": "撕裂和翘起范围明显。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "bark-abnormal-04",
+    "category": "bark",
+    "image": "./assets/pine-diary/bark/abnormal/04.webp",
+    "answer": "abnormal",
+    "feature": "纵向损口内露出木质部。",
+    "explanation": "纵向损口内露出木质部。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "bark-abnormal-05",
+    "category": "bark",
+    "image": "./assets/pine-diary/bark/abnormal/05.webp",
+    "answer": "abnormal",
+    "feature": "有大片树皮剥离。",
+    "explanation": "有大片树皮剥离。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "bark-abnormal-06",
+    "category": "bark",
+    "image": "./assets/pine-diary/bark/abnormal/06.webp",
+    "answer": "abnormal",
+    "feature": "树皮表面有明显损伤和裸露创面。",
+    "explanation": "树皮表面有明显损伤和裸露创面。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "branches-abnormal-01",
+    "category": "branches",
+    "image": "./assets/pine-diary/branches/abnormal/01.webp",
+    "answer": "abnormal",
+    "feature": "枝梢光秃且干枯。",
+    "explanation": "枝梢光秃且干枯。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "branches-abnormal-02",
+    "category": "branches",
+    "image": "./assets/pine-diary/branches/abnormal/02.webp",
+    "answer": "abnormal",
+    "feature": "枝条下垂，针叶干枯。",
+    "explanation": "枝条下垂，针叶干枯。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "branches-abnormal-03",
+    "category": "branches",
+    "image": "./assets/pine-diary/branches/abnormal/03.webp",
+    "answer": "abnormal",
+    "feature": "周围枝条有绿叶，这一枝明显枯死。",
+    "explanation": "周围枝条有绿叶，这一枝明显枯死。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "branches-abnormal-04",
+    "category": "branches",
+    "image": "./assets/pine-diary/branches/abnormal/04.webp",
+    "answer": "abnormal",
+    "feature": "枝条有浅色断口。",
+    "explanation": "枝条有浅色断口。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "branches-abnormal-05",
+    "category": "branches",
+    "image": "./assets/pine-diary/branches/abnormal/05.webp",
+    "answer": "abnormal",
+    "feature": "枝条已经劈裂。",
+    "explanation": "枝条已经劈裂。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "branches-abnormal-06",
+    "category": "branches",
+    "image": "./assets/pine-diary/branches/abnormal/06.webp",
+    "answer": "abnormal",
+    "feature": "受损枝条悬垂，局部断裂。",
+    "explanation": "受损枝条悬垂，局部断裂。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "needles-abnormal-01",
+    "category": "needles",
+    "image": "./assets/pine-diary/needles/abnormal/01.webp",
+    "answer": "abnormal",
+    "feature": "多根针叶明显泛黄。",
+    "explanation": "多根针叶明显泛黄。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "needles-abnormal-02",
+    "category": "needles",
+    "image": "./assets/pine-diary/needles/abnormal/02.webp",
+    "answer": "abnormal",
+    "feature": "针尖和部分叶身变黄。",
+    "explanation": "针尖和部分叶身变黄。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "needles-abnormal-03",
+    "category": "needles",
+    "image": "./assets/pine-diary/needles/abnormal/03.webp",
+    "answer": "abnormal",
+    "feature": "针尖枯褐并干缩。",
+    "explanation": "针尖枯褐并干缩。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "needles-abnormal-04",
+    "category": "needles",
+    "image": "./assets/pine-diary/needles/abnormal/04.webp",
+    "answer": "abnormal",
+    "feature": "针尖明显残缺。",
+    "explanation": "针尖明显残缺。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "needles-abnormal-05",
+    "category": "needles",
+    "image": "./assets/pine-diary/needles/abnormal/05.webp",
+    "answer": "abnormal",
+    "feature": "多根针叶尖端断损。",
+    "explanation": "多根针叶尖端断损。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "needles-abnormal-06",
+    "category": "needles",
+    "image": "./assets/pine-diary/needles/abnormal/06.webp",
+    "answer": "abnormal",
+    "feature": "针叶有可见破损。",
+    "explanation": "针叶有可见破损。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "needles-abnormal-07",
+    "category": "needles",
+    "image": "./assets/pine-diary/needles/abnormal/07.webp",
+    "answer": "abnormal",
+    "feature": "针叶明显稀疏，枝条上有脱落痕迹。",
+    "explanation": "针叶明显稀疏，枝条上有脱落痕迹。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "needles-abnormal-08",
+    "category": "needles",
+    "image": "./assets/pine-diary/needles/abnormal/08.webp",
+    "answer": "abnormal",
+    "feature": "这一簇针叶脱落较多。",
+    "explanation": "这一簇针叶脱落较多。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "needles-abnormal-09",
+    "category": "needles",
+    "image": "./assets/pine-diary/needles/abnormal/09.webp",
+    "answer": "abnormal",
+    "feature": "枝条裸露，残留针叶很少。",
+    "explanation": "枝条裸露，残留针叶很少。 可结合周围同龄枝叶一起观察。"
+  },
+  {
+    "id": "needles-healthy-01",
+    "category": "needles",
+    "image": "./assets/pine-diary/needles/healthy/01.webp",
+    "answer": "healthy",
+    "feature": "针叶整体鲜绿，叶形完整，生长紧密。",
+    "explanation": "针叶整体鲜绿，叶形完整，生长紧密。 这个样本可判断为健康。"
+  },
+  {
+    "id": "needles-healthy-02",
+    "category": "needles",
+    "image": "./assets/pine-diary/needles/healthy/02.webp",
+    "answer": "healthy",
+    "feature": "针叶整体鲜绿，叶形完整，生长紧密。",
+    "explanation": "针叶整体鲜绿，叶形完整，生长紧密。 这个样本可判断为健康。"
+  },
+  {
+    "id": "needles-healthy-03",
+    "category": "needles",
+    "image": "./assets/pine-diary/needles/healthy/03.webp",
+    "answer": "healthy",
+    "feature": "针叶整体鲜绿，叶形完整，生长紧密。",
+    "explanation": "针叶整体鲜绿，叶形完整，生长紧密。 这个样本可判断为健康。"
+  },
+  {
+    "id": "needles-healthy-04",
+    "category": "needles",
+    "image": "./assets/pine-diary/needles/healthy/04.webp",
+    "answer": "healthy",
+    "feature": "针叶整体鲜绿，叶形完整，生长紧密。",
+    "explanation": "针叶整体鲜绿，叶形完整，生长紧密。 这个样本可判断为健康。"
+  },
+  {
+    "id": "needles-healthy-05",
+    "category": "needles",
+    "image": "./assets/pine-diary/needles/healthy/05.webp",
+    "answer": "healthy",
+    "feature": "针叶整体鲜绿，叶形完整，生长紧密。",
+    "explanation": "针叶整体鲜绿，叶形完整，生长紧密。 这个样本可判断为健康。"
+  },
+  {
+    "id": "needles-healthy-06",
+    "category": "needles",
+    "image": "./assets/pine-diary/needles/healthy/06.webp",
+    "answer": "healthy",
+    "feature": "针叶整体鲜绿，叶形完整，生长紧密。",
+    "explanation": "针叶整体鲜绿，叶形完整，生长紧密。 这个样本可判断为健康。"
+  }
+]

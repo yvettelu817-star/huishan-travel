@@ -1,0 +1,158 @@
+[
+  {
+    "id": "huangshan-north",
+    "name": "黄山北站",
+    "title": "旅程起点",
+    "description": "从黄山北站出发，开启沿线的徽州村落与山水之旅。",
+    "game": null,
+    "attractionsOnly": true
+  },
+  {
+    "id": "xixinan",
+    "name": "西溪南站",
+    "title": "西溪南古村",
+    "noteAliases": ["西溪南"],
+    "description": "溪水穿过枫杨林，村落里的窗棂、砖雕和马头墙保留着徽州建筑细节。",
+    "game": "徽派版画",
+    "checkInLocation": {
+      "latitude": 29.824,
+      "longitude": 118.309,
+      "radius": 750
+    },
+    "visualCues": "枫杨林覆盖安静可划船的溪流；村落用一小组低矮的白墙和蓝紫色屋顶轮廓表现。秋景可见院里橙红柿子。可用有竹篷的小船表现游船体验。"
+  },
+  {
+    "id": "qiankou",
+    "name": "潜口站",
+    "title": "潜口民宅",
+    "noteAliases": ["潜口"],
+    "description": "在潜口看徽州传统民居，留意厅堂、门楼与天井的布局。",
+    "game": null,
+    "checkInLocation": {
+      "latitude": 29.861,
+      "longitude": 118.328,
+      "radius": 650
+    },
+    "visualCues": "沿小山坡错落的阶梯状白墙，配一抹蜂蜜色门洞，概括潜口民宅。"
+  },
+  {
+    "id": "chengkan",
+    "name": "呈坎站",
+    "title": "呈坎古村",
+    "noteAliases": ["呈坎"],
+    "description": "沿石板巷探访呈坎，看看水系、古桥与徽派民居怎样连成村落。",
+    "game": null,
+    "checkInLocation": {
+      "latitude": 29.92,
+      "longitude": 118.286,
+      "radius": 850
+    },
+    "visualCues": "水边一组马头墙轮廓与单孔拱桥；晒秋可见竹匾，鱼灯由人手持举在岸上或桥上，水中只见倒影，按当次留言选择。"
+  },
+  {
+    "id": "maofeng",
+    "name": "黄山毛峰站",
+    "title": "富溪茶乡",
+    "noteAliases": ["茶乡", "富溪", "黄山毛峰"],
+    "description": "茶园沿山坡展开。由一枚茶芽出发，认识黄山毛峰的采摘与制作。",
+    "game": "毛峰采茶",
+    "checkInLocation": {
+      "latitude": 29.962,
+      "longitude": 118.176,
+      "radius": 1600
+    },
+    "visualCues": "茶垄沿山坡弯曲层叠，谷底可见白墙村落，晨雾可穿过茶坡。采茶近景用竹篮和细长嫩芽。"
+  },
+  {
+    "id": "south-gate",
+    "name": "黄山南门站",
+    "title": "黄山南大门",
+    "description": "黄山南大门位于汤口，是进入黄山景区的主要入口之一。从这里出发，可以前往温泉、玉屏楼和迎客松。",
+    "visualCues": "黄山南门的徽派入口建筑，背后可见层叠山峦与松林。",
+    "game": "徽墨制作",
+    "additionalAttractions": [
+      {
+        "id": "bright-summit",
+        "title": "光明顶",
+        "description": "登上开阔的山顶，远眺群峰和云海。",
+        "checkInLocation": {
+          "latitude": 30.132,
+          "longitude": 118.169,
+          "radius": 400
+        },
+        "visualCues": "开阔的峰顶平台、粗岩地标石和远眺层叠花岗岩群峰；观测建筑顶部有醒目的白色球形罩。"
+      },
+      {
+        "id": "greeting-pine",
+        "title": "迎客松",
+        "description": "黄山松扎根于花岗岩间，长枝向一侧横伸，像在向游客招手。",
+        "checkInLocation": {
+          "latitude": 30.119,
+          "longitude": 118.168,
+          "radius": 450
+        },
+        "visualCues": "松树从花岗岩边直立，分层松冠和一侧横伸的招手长枝是主要轮廓，可配淡云与远处岩峰。"
+      },
+      {
+        "id": "monkey-watching-sea",
+        "title": "猴子观海",
+        "description": "山峰顶端的奇石像一只蹲坐的猴子，面朝层层云海。",
+        "checkInLocation": {
+          "latitude": 30.15,
+          "longitude": 118.175,
+          "radius": 500
+        },
+        "visualCues": "平顶峰边缘有一块像蹲坐小猴的奇石，保留它相对岩峰的小比例，背景为层叠山色与云雾。"
+      },
+      {
+        "id": "xihai-canyon",
+        "title": "西海大峡谷",
+        "noteAliases": ["西海峡谷"],
+        "description": "栈道沿陡峭崖壁转折，探看云海中层层露出的花岗岩峰。",
+        "checkInLocation": {
+          "latitude": 30.134,
+          "longitude": 118.156,
+          "radius": 950
+        },
+        "visualCues": "花岗岩绝壁旁窄栈道紧贴岩壁转折，带栏杆；云海在脚下，远处多座尖岩峰从云里探出，突出纵深和落差。"
+      },
+      {
+        "id": "huangshan-hot-spring",
+        "title": "黄山温泉",
+        "noteAliases": ["温泉"],
+        "description": "山林间的露天石池升起水汽，爬山后可以在温泉里放松。",
+        "checkInLocation": {
+          "latitude": 30.105,
+          "longitude": 118.175,
+          "radius": 700
+        },
+        "visualCues": "松林间露天青色石池，圆形小池与开阔大池相邻，水面有热气，林后可露出瓦屋；仅在冬景合适时画积雪。"
+      }
+    ],
+    "attractionsOnly": true,
+    "attractionArea": "黄山景区"
+  },
+  {
+    "id": "lovers-valley",
+    "name": "情人谷站",
+    "title": "翡翠谷",
+    "noteAliases": ["情人谷"],
+    "description": "溪流穿行于峡谷，在岩石间汇成深浅不同的水潭。",
+    "game": null,
+    "checkInLocation": {
+      "latitude": 30.096,
+      "longitude": 118.216,
+      "radius": 1000
+    },
+    "visualCues": "巨石夹出狭窄水潭，深水翡翠青蓝、浅滩明亮，能透过水面看见卵石，岸边有茂密林木。"
+  },
+  {
+    "id": "east-gate",
+    "name": "黄山东门站",
+    "title": "东门守松体验点",
+    "description": "跟随守松体验观察松针、枝条与树皮，了解黄山古松的日常巡护。",
+    "game": "守松日记",
+    "attractionsOnly": true,
+    "sharedAttractionsFrom": "south-gate"
+  }
+]

@@ -1,0 +1,12 @@
+:root {
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+
+/* iPhone 16 Pro at full portrait height, including browser device previews. */
+@media (width:402px) and (min-height:874px) and (orientation:portrait) {
+  :root {
+    --safe-top:max(62px,env(safe-area-inset-top,0px));
+    --safe-bottom:max(34px,env(safe-area-inset-bottom,0px));
+  }
+}

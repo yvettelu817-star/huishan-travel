@@ -1,0 +1,126 @@
+:root {
+  --ui-edge:16px;
+  --ui-start:max(var(--ui-edge),env(safe-area-inset-left,0px));
+  --ui-end:max(var(--ui-edge),env(safe-area-inset-right,0px));
+  --ui-bottom:max(20px,calc(var(--safe-bottom) + 12px));
+  --ui-touch:44px;
+}
+.device .app-screen {
+  padding-left:var(--ui-start);
+  padding-right:var(--ui-end);
+  padding-top:14px;
+  padding-bottom:var(--ui-bottom);
+  scroll-padding-block:14px var(--ui-bottom);
+  min-width:0;
+}
+.device .app-header {
+  padding-left:var(--ui-start);
+  padding-right:var(--ui-end);
+  gap:8px;
+}
+.device .app-header h1 { min-width:0; overflow-wrap:anywhere; }
+.device .app-footer {
+  padding-left:var(--ui-start);
+  padding-right:var(--ui-end);
+  padding-bottom:max(10px,var(--safe-bottom));
+}
+.device .actions { gap:8px; }
+.device .actions > * { min-width:0; max-width:100%; }
+.device :is(.button,.quiet,.share-button,.main-nav a),
+.device dialog .close,.device .pine-nav .heritage-back,.device .heritage-bar .heritage-back,
+#route .button.primary {
+  min-height:var(--ui-touch);
+}
+.device :is(.share-button,.pine-nav .heritage-back,.heritage-bar .heritage-back) { min-width:var(--ui-touch); }
+.device :is(button,a):focus-visible { outline-offset:2px; }
+dialog,
+.journey dialog:is(#station-note-dialog,#location-dialog,#art-stop-dialog,#pine-library) {
+  box-sizing:border-box;
+  max-width:min(420px,calc(100% - var(--ui-start) - var(--ui-end)));
+  max-height:calc(100dvh - var(--ui-bottom) - max(16px,var(--safe-top)));
+  padding:16px;
+  overflow:auto;
+}
+dialog .actions .button { min-height:var(--ui-touch); max-width:100%; }
+.journey .route-strip { margin-left:calc(-1 * var(--ui-start)); margin-right:calc(-1 * var(--ui-end)); }
+.journey .route-strip-heading { padding-left:var(--ui-start); padding-right:var(--ui-end); }
+.heritage-device:not(.pine-patrol) .heritage-bar { padding-inline:calc(var(--ui-edge) + var(--ui-touch)); }
+.heritage-device:not(.pine-patrol) .heritage-back { left:var(--ui-start); }
+.pine-patrol .pine-nav { min-height:var(--ui-touch); }
+.pine-patrol .pine-nav .heritage-back { inset-inline-start:var(--ui-start); inset-block-start:0; }
+.pine-patrol .heritage-main { padding-top:8px; }
+.pine-patrol #pine-main[data-page="route"] { padding-inline:0; overflow-x:clip; }
+.pine-patrol .pine-waypoints {
+  position:relative;
+  display:grid;
+  grid-template-columns:38px minmax(0,1fr);
+  align-self:start;
+  justify-self:stretch;
+  width:auto;
+  min-width:0;
+  margin:clamp(14px,4cqi,20px) var(--ui-end) 0 var(--ui-start);
+  height:clamp(200px,57cqi,255px);
+}
+.pine-patrol #pine-route .heritage-route {
+  grid-column:2;
+  grid-template-columns:minmax(0,1fr);
+  justify-items:stretch;
+  min-width:0;
+}
+.pine-patrol #pine-route .heritage-route li {
+  box-sizing:border-box; justify-self:stretch; width:100%; min-width:0; max-width:100%; margin-inline:0;
+}
+.pine-patrol #pine-route .heritage-route li strong { min-width:0; overflow-wrap:anywhere; }
+.pine-patrol #pine-map-actions { margin-inline:var(--ui-start) var(--ui-end); }
+#pine-main[data-page="inspect"],#pine-main[data-page="report"] {
+  --pine-end-space:max(34px,calc(var(--safe-bottom) + 18px));
+  scroll-padding-bottom:var(--pine-end-space);
+}
+@media (max-width:359px) {
+  .main-nav a { font-size:.6875rem; }
+  .route-strip-heading { flex-wrap:wrap; }
+}
+
+@media (max-width:599px) {
+  :root { background:#fdf5e8; }
+  body:has(> .device) { margin:0; padding:0; }
+  body > .device {
+    width:100%; max-width:none; height:100vh; height:100dvh;
+    border:0; border-radius:0; box-shadow:none;
+  }
+  .journey #journey-screen .route-strip { margin-inline:0; min-width:0; }
+  .journey #journey-screen .route-strip-heading { padding-inline:0; }
+  .device .app-footer { padding-bottom:calc(8px + var(--safe-bottom)); }
+  .device .app-header:not(.heritage-bar) {
+    padding-top:calc(9px + var(--safe-top));
+  }
+}
+
+.device > .app-footer { flex:0 0 auto; margin-block-start:auto; }
+.device > .app-footer :is(.main-nav,.steps) { margin-block:0; }
+#pine-report-actions { justify-content:center; border-top:1px solid #e4d9c4; background:#faf4ea; }
+@media (max-width:599px) {
+  body > .device { overflow:hidden; }
+}
+
+@media (max-width:599px) {
+  .journey-root { background:#fbf6e8; }
+  body.watercolor-journey { overflow:hidden; }
+  body.watercolor-journey > .device > .app-header:not(.heritage-bar) {
+    padding-top:calc(16px + env(safe-area-inset-top,0px));
+    background:#fbf6e8;
+  }
+  body.watercolor-journey > .device > .app-footer {
+    padding-block-end:0;
+    background:#fcfaf1;
+  }
+  .heritage-device:not(.pine-patrol) .heritage-bar .heritage-back {
+    top:calc(50% + var(--safe-top) / 2);
+  }
+}
+
+.device .app-screen.game-stage-fixed { overflow:clip; overscroll-behavior:none; }
+@media (max-width:599px) {
+  body.watercolor-journey > .device > .app-footer { padding-inline:8px; }
+  .watercolor-journey .main-nav a { align-content:end; padding-block:3px 2px; }
+}

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN" class="journey-root">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fbf6e8">
+<title>徽山拾趣 · 黄山 T1</title>
+<link rel="stylesheet" href="./safe-area.css">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./journey.css?v=ticket-expand">
+<link rel="stylesheet" href="./vertical-route.css?v=station-preview-spacing">
+<script type="module" src="./journey.js?v=ink-workshop"></script>
+<link rel="stylesheet" href="./mobile-layout.css?v=layout4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./mobile-app.json">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body class="journey watercolor-journey">
+<div class="device">
+  <div class="device-status" aria-hidden="true"><span id="device-clock">9:41</span><span class="camera-cutout"></span><span class="battery"></span></div>
+  <header id="journey-header" class="app-header">
+    <div><h1 id="page-title" tabindex="-1">路线探索</h1><p id="journey-subtitle" class="journey-subtitle">跟着小布，慢游山水间</p></div>
+    <button id="bind-eink" class="share-button" type="button" aria-haspopup="dialog" aria-controls="eink-dialog"><span class="eink-icon" aria-hidden="true"></span><span>卡片绑定</span></button>
+  </header>
+  <div id="route-masthead" hidden>
+    <div class="vertical-route-heading"><h2 id="route-title" tabindex="-1">T1 · 徽州古韵线</h2><strong id="route-progress"></strong></div>
+  </div>
+  <header id="profile-archive-header" hidden>
+    <a href="#profile">‹ 返回</a>
+    <h1 id="profile-archive-page-title" tabindex="-1">旅行日记</h1>
+  </header>
+  <main id="journey-screen" class="app-screen">
+    <section id="route" aria-labelledby="route-title">
+      <div id="route-cover">
+        <div class="vertical-route-map">
+          <img id="route-cover-art" src="./assets/route-spring-cover.jpg?v=solid-sky" width="724" height="2322" alt="黄山八站春景水彩长卷" draggable="false">
+          <ol id="route-nodes" aria-label="路线站点"></ol>
+        </div>
+      </div>
+      <div class="route-quick-actions">
+        <button id="route-check" type="button" class="button primary"><span class="quick-icon quick-icon-check" aria-hidden="true"></span><span>打卡</span></button>
+        <button id="route-note" type="button" class="button secondary"><span class="quick-icon quick-icon-note" aria-hidden="true"></span><span>留言</span></button>
+      </div>
+      <section id="route-station-detail" hidden aria-labelledby="station-detail-title"></section>
+      <p id="route-status" role="status" hidden></p>
+    </section>
+    <section id="art" hidden aria-labelledby="art-title">
+      <header class="journey-hero-intro plain-page-intro">
+        <h1 id="art-title" tabindex="-1">AI 生图</h1>
+        <p>把沿途风景画成旅行插画</p>
+      </header>
+      <article class="art-work" aria-labelledby="art-work-title">
+        <header class="art-work-heading">
+          <h2 id="art-work-title">本次旅行作品</h2>
+          <span id="art-stop-total" hidden></span>
+        </header>
+        <figure id="art-preview" class="art-preview">
+          <figcaption>打卡后可生成旅行插画</figcaption>
+          <img id="art-image" class="art-scene" alt="黄山旅行长卷" hidden>
+        </figure>
+        <p id="art-attractions" class="art-attractions" hidden><strong>画中景点</strong><span id="art-attractions-names"></span></p>
+      </article>
+      <div class="art-actions actions">
+        <button id="art-refresh" class="button secondary" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 19 16 7l3 3L7 22zM13 10l3 3M5 3v6M2 6h6m12 10v6m-3-3h6"/></svg><span id="art-refresh-label">生成图片</span></button>
+        <button id="art-transfer" class="button secondary" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v13m-5-5 5 5 5-5M3 16v5h18v-5"/></svg><span>保存图片</span></button>
+        <button id="art-share" class="button primary" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 16V3m-5 5 5-5 5 5M3 12v9h18v-9"/></svg><span>分享传图</span></button>
+      </div>
+      <p id="art-status" class="note" role="status"></p>
+      <a id="art-sign-in" class="button secondary" href="/signin-with-chatgpt?return_to=%2F%23art" target="_top" hidden>登录后生成</a>
+
+    </section>
+    <section id="ticket" hidden aria-labelledby="ticket-title">
+      <header class="journey-hero-intro plain-page-intro">
+        <h1 id="ticket-title" tabindex="-1">车票</h1>
+        <p>黄山 T1 线 · 徽州古韵线</p>
+      </header>
+      <ul id="ticket-list" class="ticket-list" aria-label="T1 车票"></ul>
+    </section>
+    <section id="profile" hidden aria-labelledby="profile-title">
+      <div class="journey-hero">
+        <img class="journey-hero-art" src="./assets/profile-mist-header.webp" width="1200" height="600" alt="">
+        <header class="journey-hero-intro">
+          <h1>我的</h1>
+          <p>把山水，收藏进自己的故事</p>
+        </header>
+        <div class="profile-cover">
+          <img class="profile-avatar" src="./assets/xiaobu.webp" alt="">
+          <div><h2 id="profile-title" tabindex="-1">小小旅行家</h2><p>和小布一起，收集山里的小美好</p></div>
+          <span class="profile-route-badge">T1 旅行家</span>
+        </div>
+        <dl class="profile-stats">
+          <div><img src="./assets/ui-route.png" alt=""><dt>已打卡景点</dt><dd><strong id="profile-visits">0</strong></dd></div>
+          <div><span class="profile-stat-icon" aria-hidden="true">☆</span><dt>已解锁游戏</dt><dd><strong id="profile-unlocks">0</strong></dd></div>
+          <div><img src="./assets/ui-art.png" alt=""><dt>旅行印记</dt><dd><strong id="profile-scrolls">—</strong></dd></div>
+        </dl>
+      </div>
+      <section class="profile-collection" aria-labelledby="profile-stops-title">
+        <div class="profile-archive-heading"><h3 id="profile-stops-title">已打卡的景点</h3><span id="profile-stops-count"></span></div>
+        <p id="profile-stops-empty" class="profile-empty">打卡后的景点会出现在这里。</p>
+        <ul id="profile-stops-list"></ul>
+      </section>
+      <section class="profile-collection" aria-labelledby="profile-games-title">
+        <div class="profile-archive-heading"><h3 id="profile-games-title">已解锁的游戏</h3><span id="profile-games-count"></span></div>
+        <p id="profile-games-empty" class="profile-empty">完成景点打卡后，可以解锁关联游戏。</p>
+        <ul id="profile-games-list"></ul>
+      </section>
+      <section class="profile-archive" aria-labelledby="profile-archive-title">
+        <div class="profile-archive-heading"><h3 id="profile-archive-title">旅行印记</h3><a id="profile-archive-count" href="#profile/archive" hidden></a></div>
+        <p class="profile-archive-caption">AI 绘下的山水，都是独一份的回忆</p>
+        <p id="profile-archive-status" class="note" role="status"></p>
+        <a id="profile-archive-create" class="button secondary" href="#art" hidden>去生成旅行印记</a>
+        <ul id="profile-archive-list" class="profile-archive-grid"></ul>
+      </section>
+    </section>
+    <section id="profile-archive-page" class="profile-archive" aria-labelledby="profile-archive-page-title" hidden>
+      <p id="profile-archive-page-status" class="note" role="status"></p>
+      <ul id="profile-archive-page-list" class="profile-archive-grid"></ul>
+    </section>
+  </main>
+  <footer class="app-footer">
+    <nav class="main-nav" aria-label="主导航">
+      <a href="#route" aria-current="page"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3.5 5.5 5.7-2.6 5.6 2.6 5.7-2.6v15.6l-5.7 2.6-5.6-2.6-5.7 2.6zM9.2 2.9v15.6m5.6-13v15.6"/></svg>T1 线路</a>
+      <a href="#art"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m4 18 11.5-11.5 3 3L7 21zM13.4 8.6l3 3M5 4v3M3.5 5.5h3M11 2v2M2 11h2m16-5 1.2-1.2"/></svg>AI 生图</a>
+      <a href="#ticket"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.5 6h19v4a2 2 0 0 0 0 4v4h-19v-4a2 2 0 0 0 0-4zM15.5 6v2m0 3v2m0 3v2"/></svg>车票</a>
+      <a href="#profile"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="7" r="4"/><path d="M4 21v-1.2a8 8 0 0 1 16 0V21"/></svg>我的</a>
+    </nav>
+  </footer>
+</div>
+<dialog id="profile-archive-dialog" aria-labelledby="profile-picture-title">
+  <h2 id="profile-picture-title" class="profile-picture-label">旅行印记</h2>
+  <div id="profile-picture-track" tabindex="-1" autofocus aria-label="旅行印记照片，可左右滑动"></div>
+  <div id="profile-picture-controls" aria-label="选择照片" hidden></div>
+  <span id="profile-picture-count" class="profile-picture-label" aria-live="polite"></span>
+</dialog>
+<dialog id="eink-dialog" aria-labelledby="eink-title">
+  <form method="dialog"><button class="quiet close">关闭</button></form>
+  <h2 id="eink-title">卡片绑定</h2>
+  <p><strong>E64-040A</strong> · 552 × 768 · 六色墨水屏</p>
+  <p>可用 InkBloom 或 Inkako 连接设备。生成图片后，用「分享传图」或「保存图片」，再到所选 App 内确认写入。</p>
+  <p>也可以先下载这张 JPG，独立测试卡片传图。</p>
+  <a class="button secondary" href="./assets/card-transfer-test.jpg" download="黄山卡片传图测试.jpg">下载传图测试图</a>
+  <ul>
+    <li><a href="https://apps.apple.com/cn/app/inkbloom/id6462630055" target="_blank" rel="noopener noreferrer">在 App Store 查看 InkBloom</a></li>
+    <li><a href="https://inkako.com/en/support/app/" target="_blank" rel="noopener noreferrer">下载 Inkako</a></li>
+  </ul>
+</dialog>
+<dialog id="art-stop-dialog" aria-labelledby="art-stop-title">
+  <form method="dialog" class="dialog-close"><button class="quiet close">关闭</button></form>
+  <h2 id="art-stop-title">选择入画景点</h2>
+  <p id="art-stop-count" role="status"></p>
+  <div id="art-stop-list" role="group" aria-labelledby="art-stop-title"></div>
+  <button id="art-stop-confirm" class="button primary" type="button">生成图片</button>
+</dialog>
+<dialog id="station-preview-sheet" class="route-sheet" aria-labelledby="station-preview-title">
+  <div id="station-preview-content"></div>
+</dialog>
+<dialog id="attraction-sheet" class="route-sheet" aria-labelledby="attraction-sheet-title">
+  <form method="dialog" class="dialog-close"><button class="quiet close">关闭</button></form>
+  <div id="attraction-sheet-content"></div>
+</dialog>
+<dialog id="location-dialog" aria-labelledby="location-title">
+  <form method="dialog" class="dialog-close"><button class="quiet close">关闭</button></form>
+  <h2 id="location-title">定位打卡</h2>
+  <p>抵达景点后使用定位打卡，或用手机读取景点的 NFC 标签。</p>
+  <label id="demo-attraction-field" hidden>选择演示景点
+    <select id="demo-attraction"></select>
+  </label>
+  <p id="location-status" role="status"></p>
+  <button id="get-location" class="button primary" type="button">获取位置并打卡</button>
+  <button id="route-nfc" class="button secondary" type="button">NFC 打卡</button>
+</dialog>
+<dialog id="station-note-dialog" aria-labelledby="note-title">
+  <form method="dialog" class="dialog-close"><button class="quiet close">关闭</button></form>
+  <h2 id="note-title" tabindex="-1" autofocus>景点留言</h2>
+  <form id="note-form">
+    <label for="note">这一站，你想记住什么？</label>
+    <div class="route-voice">
+      <textarea id="note" rows="4" maxlength="300" placeholder="写下你的旅行感受" required></textarea>
+      <button id="note-voice" type="button" class="button secondary" aria-label="开始语音输入" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/></svg>
+        <span id="note-voice-label">语音</span>
+      </button>
+    </div>
+    <label for="note-tag">景点标签</label><select id="note-tag"></select>
+    <button class="button primary" type="submit">保存留言</button>
+    <p id="note-status" role="status"></p>
+  </form>
+</dialog>
+</body>
+</html>

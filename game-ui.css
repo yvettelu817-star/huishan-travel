@@ -1,0 +1,194 @@
+body.journey.game-ui {
+  --paper:#f9f7ee;
+  --font-body:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --white:#fffdf7;
+  --ink:#304a37;
+  --muted:#536b5d;
+  --outline:#d8e1d4;
+  --green:#2e5849;
+  --game-selected:#e3edda;
+  --game-radius:18px;
+}
+.game-ui > .device {
+  background:var(--paper);
+  border:0;
+  box-shadow:none;
+}
+.game-ui > .device.pine-patrol { border:0; box-shadow:none; }
+.game-ui .device-status { display:none; }
+.game-ui :is(.device,.tea-app) .game-header {
+  flex:none;
+  display:grid;
+  grid-template-columns:44px minmax(0,1fr) auto;
+  align-items:center;
+  gap:10px;
+  padding:max(72px,calc(var(--safe-top) + 22px)) var(--ui-end) 8px var(--ui-start);
+  background:var(--paper);
+  border-bottom:1px solid var(--outline);
+}
+.game-ui :is(.device,.tea-app) .game-header h1 {
+  margin:0;
+  color:var(--ink);
+  font:600 clamp(1.28rem,6.2vw,1.65rem)/1.2 var(--font-body);
+  letter-spacing:.02em;
+  text-align:start;
+}
+.game-back {
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  border:1px solid var(--outline);
+  border-radius:14px;
+  background:var(--white);
+  color:var(--green);
+  text-decoration:none;
+  font:600 1.75rem/1 var(--font-body);
+}
+.game-ui .device :is(.app-screen,#craft-main,#app-screen) {
+  padding:14px var(--ui-end) var(--ui-bottom) var(--ui-start);
+  background:var(--paper);
+  overflow:clip;
+}
+.game-ui :is(.app-screen,.pine-stage-header) :is(h2,h3,legend) {
+  color:var(--ink);
+  font-family:var(--font-body);
+}
+.game-ui :is(.app-screen,.pine-stage-header) h2 { font-size:1.2rem; font-weight:650; }
+.game-ui :is(.app-screen,.pine-stage-header) :focus-visible { outline-color:var(--green); }
+.game-ui .device .button:is(.primary,.secondary) {
+  min-height:44px;
+  border:1px solid var(--outline);
+  border-radius:14px;
+  box-shadow:none;
+  font-weight:650;
+}
+.game-ui .device .button.primary { background:var(--green); color:#fffdf7; border-color:transparent; }
+.game-ui .device .button.secondary { background:#edf2e7; color:var(--ink); }
+.game-ui .device .button:disabled { opacity:.55; }
+.game-ui .device .heritage-actions { display:flex; gap:8px; margin:12px 0; }
+.game-ui .device .heritage-actions > .button { width:auto; min-width:0; flex:1 1 120px; }
+.game-cover {
+  overflow:hidden;
+  margin:0;
+  border:1px solid var(--outline);
+  border-radius:var(--game-radius);
+  background:var(--white);
+}
+.game-cover img { display:block; width:100%; height:auto; }
+.game-cover figcaption { padding:12px 14px; color:var(--muted); line-height:1.55; }
+.game-ui :is(#pine-intro,.tea-cover-screen) { display:block; min-height:0; width:auto; }
+.game-ui :is(.tea-cover-tools,.pine-cover-tools) { gap:8px; margin:12px 0 0; }
+.game-ui :is(.tea-cover-tools,.pine-cover-tools) button {
+  min-height:54px;
+  padding:6px 3px;
+  border:1px solid var(--outline);
+  border-radius:14px;
+  background:var(--white);
+  color:var(--ink);
+}
+.game-ui .device :is(.heritage-object,.pine-upload,.pine-tableau,.pine-record-card,.pine-paper,.pine-background,.pattern-card,.sample) {
+  background:var(--white);
+  border:1px solid var(--outline);
+  border-radius:var(--game-radius);
+  box-shadow:none;
+}
+.game-ui .device :is(.heritage-guide p,.sample[aria-pressed="true"],.material-grid label:has(:checked)) {
+  background:var(--game-selected);
+  color:var(--ink);
+}
+.game-ui :is(.workshop-page p,.heritage-feedback,.pine-place) { color:var(--muted); }
+.game-ui :is(progress,.workshop .meter) { accent-color:var(--green); }
+.game-ui .heritage-progress i { background:#e6e9df; }
+.game-ui .heritage-progress i.is-current { background:#78a184; }
+.game-ui #workshop-progress { padding:8px 4px; border-bottom:1px solid var(--outline); }
+.game-ui #workshop-progress .steps li[aria-current] { background:var(--game-selected); color:var(--ink); }
+.game-ui .pine-patrol .pine-stage-header {
+  background:var(--paper);
+  padding:8px var(--ui-end) 6px var(--ui-start);
+}
+.game-ui .pine-stage-header .pine-stage-title { padding:0; min-height:0; }
+.game-ui .pine-stage-header .pine-stage-title h2 { text-align:start; }
+.game-ui .pine-patrol .app-footer { background:var(--paper); border-color:var(--outline); }
+.game-ui .device .pine-paper :is(h3,#pine-date,#pine-records,#pine-outcome) { font-family:var(--font-body); }
+.game-ui .tea-journey-scene { border-radius:var(--game-radius); overflow:hidden; }
+.game-ui .game-map { border-radius:var(--game-radius); }
+.game-ui :is(.game-map .heritage-route li,.tea-journey-node) {
+  background:var(--white);
+  border-color:var(--outline);
+  color:var(--ink);
+  box-shadow:none;
+}
+.game-ui .tea-journey-node.is-start { background:var(--game-selected); }
+
+/* The tea game has its own viewport and interactive tools. */
+.game-ui { --ui-start:max(16px,env(safe-area-inset-left,0px)); --ui-end:max(16px,env(safe-area-inset-right,0px)); }
+html:has(.game-ui .tea-app),
+html:has(.game-ui[data-screen="home"] .tea-app) { background:#f9f7ee; }
+.game-ui[data-screen] .tea-app { background:var(--paper); }
+.game-ui .tea-app .game-header { position:relative; pointer-events:auto; justify-items:start; min-height:0; }
+.game-ui .tea-app .game-header h1 {
+  position:static;
+  clip-path:none;
+  overflow:visible;
+  display:block;
+  width:auto;
+  height:auto;
+  padding:0;
+  background:none;
+  visibility:visible;
+}
+.game-ui .tea-app .game-header h1::before,
+.game-ui .tea-app .game-header h1::after { content:none; }
+.game-ui .tea-app .game-header #tea-back {
+  width:44px;
+  position:static;
+  border:1px solid var(--outline);
+  border-radius:14px;
+  background:var(--white);
+  color:var(--green);
+  box-shadow:none;
+  font:600 1.75rem/1 var(--font-body);
+}
+.game-ui[data-screen="home"] .tea-app #tea-view {
+  overflow:clip;
+  padding:14px var(--ui-end) max(20px,var(--safe-bottom)) var(--ui-start);
+}
+.game-ui .tea-app .tea-button {
+  min-height:44px;
+  border-radius:14px;
+  background:var(--green);
+  color:#fffdf7;
+  border:1px solid transparent;
+  box-shadow:none;
+  text-shadow:none;
+}
+.game-ui .tea-home-start .tea-button { width:100%; }
+.game-ui .tea-home-tools .tea-button {
+  flex:1;
+  background:#edf2e7;
+  color:var(--ink);
+  border-color:var(--outline);
+}
+.game-ui .tea-app :is(.tea-step-card,.tea-game-cloud,.tea-bag-card,.tea-collection-summary) {
+  border:1px solid var(--outline);
+  border-radius:var(--game-radius);
+  background:var(--white);
+  box-shadow:none;
+}
+.game-ui .tea-app :is(.tea-note,.tea-tag,.tea-step-number) { background:var(--game-selected); color:var(--ink); }
+.game-ui .tea-app .tea-dock { background:var(--paper); border-color:var(--outline); }
+@media (max-height:700px) {
+  .game-ui .tea-app .tea-playfield { overflow:clip; }
+  .game-ui .tea-app .tea-tool { min-height:130px; }
+}
+
+.game-ui .device .button[aria-pressed="true"] {
+  background:var(--game-selected);
+  color:var(--ink);
+  border-color:#78a184;
+}
+.game-ui .device .button[aria-pressed="true"]:disabled { opacity:1; }
+.game-ui .tea-app .tea-step-card:is(button) { border-color:#78a184; background:var(--game-selected); }
+
+html:has(body.game-ui),body.game-ui { overflow:hidden; overscroll-behavior:none; }

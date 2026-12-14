@@ -1,0 +1,25 @@
+{
+  "referenceViewport": {
+    "width": 402,
+    "height": 874
+  },
+  "source": "Reference-guided generated art and existing tea illustrations",
+  "backgrounds": [
+    "../craft/tea-cover.webp",
+    "../craft/tea-journey.webp"
+  ],
+  "tools": [
+    "tools/fixation-wok.webp",
+    "tools/rolling-bamboo-board.webp",
+    "tools/roasting-basket.webp"
+  ],
+  "leaves": [
+    "leaves/rolling-loose.webp",
+    "leaves/rolling-curled.webp",
+    "leaves/rolling-formed.webp"
+  ],
+  "existingIllustrations": [
+    "../craft/leaf.webp",
+    "../craft/tea.webp"
+  ]
+}

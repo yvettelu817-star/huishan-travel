@@ -1,0 +1,12 @@
+{
+  "id": "./",
+  "name": "徽山拾趣",
+  "short_name": "徽山拾趣",
+  "lang": "zh-CN",
+  "scope": "./",
+  "start_url": "./#route",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#fbf6e8",
+  "background_color": "#fbf6e8"
+}

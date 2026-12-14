@@ -156,14 +156,14 @@ function showStage(stage) {
   if (stage==='materials') return materials()
   if (stage==='result') return result()
   const props={
-    carve:{ hint:'沿纹样两侧滑动刻刀，刻低不印色的部分。', tool:'刻刀', next:'选纸选墨', target:'materials', radius:29, threshold:90 },
-    ink:{ hint:'拖动排刷，把印色刷在木版凸起的纹样上。', tool:'排刷', next:'覆纸印制', target:'press', radius:48, threshold:94 },
-    press:{ hint:'拖动长方形棕擦，均匀擦压纸面。', tool:'木柄棕擦', next:'揭纸', target:'result', radius:52, threshold:94 }
+    carve:{ hint:'沿纹样两侧滑动刻刀，刻低不印色的部分。', tool:'刻刀', art:'carving_knife', meter:'刻版进度', reset:'重新刻版', next:'选纸选墨', target:'materials', radius:29, threshold:90 },
+    ink:{ hint:'拖动排刷，把印色刷在木版凸起的纹样上。', tool:'排刷', art:'flat_brush', meter:'上色进度', reset:'重新上色', next:'覆纸印制', target:'press', radius:48, threshold:94 },
+    press:{ hint:'拖动长方形棕擦，均匀擦压纸面。', tool:'木柄棕擦', art:'palm_rubbing_tool', meter:'擦压进度', reset:'重新擦压', next:'揭纸', target:'result', radius:52, threshold:94 }
   }[stage]
-  screen(stage,titles[stage],`<p class="print-hint">${props.hint}</p><div class="bench-mascot">${img('mascot/xiaobu_idle','小布')}</div>
-    <div class="printing-board"><canvas id="board" width="640" height="640" aria-label="${props.hint}"></canvas><span id="tool" class="print-tool" aria-hidden="true" hidden>${img('props/'+({carve:'carving_knife',ink:'flat_brush',press:'palm_rubbing_tool'}[stage]))}</span></div>
-    <label class="print-meter">完成度 <output id="percent"></output><progress id="progress" max="100" value="0"></progress></label>
-    ${actions(button('reset','重来'),button('next',props.next,'primary'))}`,
+  screen(stage,titles[stage],`<p class="print-hint">${props.hint}</p><div class="work-tools"><span>${img('props/'+props.art)}${props.tool}</span>${img('mascot/xiaobu_idle','小布','bench-mascot')}</div>
+    <div class="printing-board"><canvas id="board" width="640" height="640" aria-label="${props.hint}"></canvas><span id="tool" class="print-tool" aria-hidden="true" hidden>${img('props/'+props.art)}</span></div>
+    <label class="print-meter">${props.meter} <output id="percent"></output><progress id="progress" max="100" value="0"></progress></label>
+    ${actions(button('reset',props.reset),button('next',props.next,'primary'))}`,
     stage==='carve' ? collect : ()=>showStage(stage==='ink'?'materials':'ink'))
   const board=byId('board')
   const mask=maskFor(state.card,true)
@@ -181,25 +181,34 @@ function showStage(stage) {
     wood.quadraticCurveTo(290,i*19+18,640,i*19)
     wood.stroke()
   }
-  const page=makeCanvas()
-  paperSurface(page.getContext('2d'),state.paper)
-  const ink=tintedMask(mask,inks[state.ink].color)
-  const relief=tintedMask(mask,'#fff4c8')
+  const paper=makeCanvas()
+  paperSurface(paper.getContext('2d'),state.paper)
+  const relief=tintedMask(mask,'#fbe7b5')
+  const reliefShadow=tintedMask(mask,'#a3683c')
+  const cuts = stage === 'ink' ? createCoverage(mask,'carve',state.progress.carve) : coverage
+  function drawWood() {
+    ctx.drawImage(grain,0,0)
+    for(const [x,y] of cuts.marks()) {
+      ctx.fillStyle='#d49457'
+      ctx.fillRect(x,y,13.5,13.5)
+      ctx.strokeStyle='#aa6f3e9c'
+      ctx.lineWidth=1.6
+      ctx.beginPath()
+      ctx.moveTo(x+2,y+10)
+      ctx.lineTo(x+11,y+3)
+      ctx.stroke()
+    }
+    ctx.drawImage(reliefShadow,2,4)
+    ctx.drawImage(relief,0,0)
+  }
   function render() {
-    ctx.drawImage(stage==='press'?page:grain,0,0)
-    if(stage==='carve') {
-      ctx.fillStyle='#a16a3f'
-      for(const [x,y] of coverage.marks()) ctx.fillRect(x,y,13.4,13.4)
-      ctx.drawImage(relief,0,0)
-    } else if(stage==='ink') {
-      ctx.drawImage(relief,0,0)
-      ctx.drawImage(tintedMask(mask,inks[state.ink].color,coverage),0,0)
+    if(stage==='press') {
+      ctx.drawImage(paper,0,0)
+      ctx.fillStyle='#9b734126'
+      for(const [x,y] of coverage.marks()) ctx.fillRect(x,y,13.5,13.5)
     } else {
-      ctx.save()
-      ctx.globalAlpha=.17
-      ctx.drawImage(ink,0,0)
-      ctx.restore()
-      ctx.drawImage(tintedMask(mask,inks[state.ink].color,coverage),0,0)
+      drawWood()
+      if(stage==='ink') ctx.drawImage(tintedMask(mask,inks[state.ink].color,coverage),0,0)
     }
     const percentage=coverage.percent
     byId('percent').value=percentage+'%'
@@ -215,6 +224,7 @@ function showStage(stage) {
     const rect=board.getBoundingClientRect()
     const point=[(event.clientX-rect.left)*640/rect.width,(event.clientY-rect.top)*640/rect.height]
     const from=previous??point
+    if(Math.hypot(point[0]-from[0],point[1]-from[1])<.5) return
     const samples=Math.max(1,Math.ceil(Math.hypot(point[0]-from[0],point[1]-from[1])/10))
     for(let i=1;i<=samples;i++) coverage.mark(from.map((n,j)=>n+(point[j]-n)*i/samples),props.radius)
     previous=point
@@ -228,7 +238,13 @@ function showStage(stage) {
     if(pointer!==undefined || event.button!==0) return
     pointer=event.pointerId
     board.setPointerCapture(pointer)
-    move(event)
+    // Contact places the tool; coverage only grows while the hand moves.
+    const rect=board.getBoundingClientRect()
+    previous=[(event.clientX-rect.left)*640/rect.width,(event.clientY-rect.top)*640/rect.height]
+    const tool=byId('tool')
+    tool.hidden=false
+    tool.style.left=(previous[0]/6.4)+'%'
+    tool.style.top=(previous[1]/6.4)+'%'
   })
   board.addEventListener('pointermove',event=>{ if(event.pointerId===pointer) move(event) })
   for(const type of ['pointerup','pointercancel','lostpointercapture']) board.addEventListener(type,event=>{

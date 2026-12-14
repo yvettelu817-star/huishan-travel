@@ -131,11 +131,14 @@ export function createCoverage(mask, phase, initial = []) {
     marks() { return [...visited].map(key=>[(key%cells)*step,Math.floor(key/cells)*step]) },
     mark(point,radius) {
       const [px,py]=point
+      const height=phase==='press' ? radius*.66 : radius
       const r2=radius*radius
-      for (let y=Math.max(0,Math.floor((py-radius)/step));y<Math.min(cells,(py+radius)/step);y++) {
+      for (let y=Math.max(0,Math.floor((py-height)/step));y<Math.min(cells,(py+height)/step);y++) {
         for (let x=Math.max(0,Math.floor((px-radius)/step));x<Math.min(cells,(px+radius)/step);x++) {
           const key=y*cells+x
-          if (targets.has(key) && ((x+.5)*step-px)**2+((y+.5)*step-py)**2<=r2) visited.add(key)
+          if (!targets.has(key)) continue
+          const dx=(x+.5)*step-px, dy=(y+.5)*step-py
+          if (phase==='press' ? Math.abs(dx)<=radius && Math.abs(dy)<=height : dx*dx+dy*dy<=r2) visited.add(key)
         }
       }
     }

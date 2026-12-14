@@ -97,15 +97,17 @@ export function extractPattern(mask) {
   if (!mask) return null
   const paths = []
   const step = 10
-  const margin = (640 - (GRID - 1) * step) / 2
-  for (let y = 0; y < GRID; y++) {
-    for (let x = 0; x < GRID; x++) {
-      if (!mask[y * GRID + x]) continue
-      const start = x
-      while (x + 1 < GRID && mask[y * GRID + x + 1]) x++
-      paths.push([[margin + start * step - 2, margin + y * step],
-        [margin + x * step + 2, margin + y * step]])
-    }
+  const margin = (640 - GRID * step) / 2
+  const filled = (x,y) => x>=0 && x<GRID && y>=0 && y<GRID && Boolean(mask[y*GRID+x])
+  const point = (x,y) => [margin+x*step,margin+y*step]
+  // Trace the boundaries of tonal regions so dark window openings do not
+  // become solid rectangles in the finished relief.
+  for (let y=0;y<GRID;y++) for(let x=0;x<GRID;x++) {
+    if (!filled(x,y)) continue
+    if (!filled(x-1,y)) paths.push([point(x,y),point(x,y+1)])
+    if (!filled(x+1,y)) paths.push([point(x+1,y),point(x+1,y+1)])
+    if (!filled(x,y-1)) paths.push([point(x,y),point(x+1,y)])
+    if (!filled(x,y+1)) paths.push([point(x,y+1),point(x+1,y+1)])
   }
   return paths.length ? paths : null
 }

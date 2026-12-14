@@ -3,114 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f4eee1">
-<title>徽派版画工坊 · 黄山 T1</title>
-<script src="./desktop-entry.js?v=phone-view"></script>
-<link rel="stylesheet" href="./safe-area.css">
-<link rel="stylesheet" href="./style.css">
-<link rel="stylesheet" href="./journey.css">
-<script src="./workshop-access.js?v=fixed-stage" type="module"></script>
-<link rel="stylesheet" href="./mobile-layout.css">
-<link rel="stylesheet" href="./workshop.css?v=fit16">
+<meta name="theme-color" content="#fff4dd">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="manifest" href="./mobile-app.json">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="./game-ui.css?v=fixed-stage">
+<link rel="manifest" href="./mobile-app.json">
+<title>徽州拾纹 · 徽山拾趣</title>
+<script src="./desktop-entry.js?v=phone-view"></script>
+<link rel="stylesheet" href="./workshop.css?v=painted-workshop">
+<script type="module" src="./print-workshop/app.js?v=painted-workshop"></script>
 </head>
-<body class="journey game-ui workshop">
-<div class="device">
-  <header class="app-header game-header">
-    <a class="game-back" href="./#route" aria-label="返回 T1 线路">‹</a>
-    <h1>徽派版画工坊</h1>
-    <button id="workshop-note" class="quiet" type="button" hidden>留言</button>
-  </header>
-  <section class="workshop-locked panel" id="workshop-locked" hidden><h2>先到西溪南站打卡</h2><p>完成打卡就能进入徽派版画工坊。</p><a class="button primary" href="./#route">返回 T1 线路</a></section>
-  <div id="workshop-progress" hidden>
-    <ol class="steps" aria-label="制作进度">
-      <li aria-current="step"><span aria-hidden="true">▣</span>拾纹</li>
-      <li><span aria-hidden="true">✎</span>刻版</li>
-      <li><span aria-hidden="true">▤</span>印刷</li>
-      <li><span aria-hidden="true">◇</span>成品</li>
-    </ol>
-  </div>
-  <div id="workshop-game" class="workshop-game" hidden>
-  <main id="app-screen" class="app-screen" data-phase="collect">
-  <section id="collect" class="workshop-page">
-    <h2 tabindex="-1">拾取纹样</h2>
-    <p>选择图卡，或上传照片提取纹样。</p>
-    <figure class="pattern-card"><canvas id="sample-preview" width="640" height="640" role="img" aria-label="选中的纹样"></canvas><figcaption id="sample-title"></figcaption></figure>
-    <div id="samples" class="samples" aria-label="选择图卡"></div>
-    <div class="actions"><button id="open-camera" class="button secondary" type="button">上传图卡</button><button id="use-sample" class="button primary" type="button" disabled>开始刻版</button></div>
-  </section>
-  <section id="camera-page" class="workshop-page" hidden>
-    <h2 tabindex="-1">拍照拾纹</h2>
-    <p>对准徽州传统纹样，记录你的灵感。</p>
-    <div class="camera-frame"><video id="camera-feed" autoplay muted playsinline hidden></video><span aria-hidden="true">＋</span></div>
-    <div class="camera-controls">
-      <button id="camera-back" class="quiet" type="button">‹ 返回</button>
-      <button id="shutter" class="button primary" type="button" aria-label="拍照">▣</button>
-      <label class="button secondary">相册<input id="gallery" type="file" accept="image/*"></label>
-      <input id="camera" type="file" accept="image/*" capture="environment" hidden>
-    </div>
-    <div id="photo-status" role="status"></div>
-  </section>
-  <section id="extract" class="workshop-page" hidden>
-    <h2 tabindex="-1">纹样提取</h2>
-    <p>已将照片中的纹样简化为可描绘的线稿。</p>
-    <div class="extract-comparison">
-      <figure><img id="photo-original" alt="上传的纹样照片"><figcaption>原始照片</figcaption></figure>
-      <span aria-hidden="true">→</span>
-      <figure><canvas id="photo-line-small" width="640" height="640" aria-label="提取线稿"></canvas><figcaption>提取纹样</figcaption></figure>
-    </div>
-    <div class="extract-badge">✓ 纹样已提取</div>
-    <canvas class="pattern-card" id="photo-line" width="640" height="640" role="img" aria-label="提取结果预览"></canvas>
-    <div class="actions"><button id="retake" class="button secondary" type="button">重新拍摄</button><button id="use-photo" class="button primary" type="button">使用此纹样</button></div>
-  </section>
-  <section id="carve" class="workshop-page" hidden>
-    <div class="workshop-page-heading"><h2 tabindex="-1">循线刻版</h2><button class="quiet" type="button" data-back>‹ 上一步</button></div>
-    <p id="carve-copy"></p>
-    <div class="carve-area"><canvas id="board" width="640" height="640" aria-label="手指沿浅色线稿拖动进行刻版"></canvas><span id="carve-tool" hidden aria-hidden="true"></span></div>
-    <label class="meter">纹样完成度 <output id="coverage">0%</output><progress id="progress" max="100" value="0"></progress></label>
-    <div class="actions"><button id="clear" class="button secondary" type="button">重刻</button><button id="print-next" class="button primary" type="button" disabled>去印刷</button></div>
-  </section>
-  <section id="print" class="workshop-page" hidden>
-    <div class="workshop-page-heading"><h2 tabindex="-1">拓印版画</h2><button class="quiet" type="button" data-back>‹ 上一步</button></div>
-    <p id="press-copy" role="status">选好墨色和纸张，再把纸压在木版上。</p>
-    <fieldset id="inks"><legend>选择墨色</legend><div class="material-grid">
-      <label><input type="radio" name="ink" value="#253e35" checked><img src="./assets/workshop/ink-soot.webp" alt=""><strong>松烟墨</strong></label>
-      <label><input type="radio" name="ink" value="#a53e32"><img src="./assets/workshop/ink-red.webp" alt=""><strong>朱砂印</strong></label>
-      <label><input type="radio" name="ink" value="#6b503d"><img src="./assets/workshop/ink-brown.webp" alt=""><strong>栗壳棕</strong></label>
-      </div>
-    </fieldset>
-    <fieldset id="paper-types"><legend>选择纸张</legend><div class="material-grid">
-      <label><input type="radio" name="paper" value="xuan" checked><img src="./assets/workshop/paper-xuan.webp" alt=""><strong>宣纸</strong><small>细纤维</small></label>
-      <label><input type="radio" name="paper" value="bamboo"><img src="./assets/workshop/paper-bamboo.webp" alt=""><strong>竹纸</strong><small>竹帘纹</small></label>
-      <label><input type="radio" name="paper" value="mulberry"><img src="./assets/workshop/paper-mulberry.webp" alt=""><strong>楮皮纸</strong><small>长纤维</small></label>
-      </div>
-    </fieldset>
-    <div class="print-plate"><div class="paper" aria-hidden="true"></div><img class="press-brush" src="./assets/workshop/brush-plate.webp" alt=""></div>
-    <p id="paper-name" class="paper-name">宣纸</p>
-    <div class="actions"><button id="press" class="button primary">按压纸张</button></div>
-  </section>
-  <section id="result" class="workshop-page" hidden>
-    <h2 tabindex="-1">版画印好了</h2>
-    <p id="result-copy"></p>
-    <canvas id="artwork" width="960" height="1080" role="img" aria-label="完成的徽派版画"></canvas>
-    <p id="result-material" class="paper-name"></p><div class="actions"><button id="restart" class="button secondary" type="button">再做一张</button><a id="save" class="button primary" download="徽派版画.png">下载版画</a></div>
-  </section>
-  </main>
-  </div>
-
-</div>
-<dialog id="station-note-dialog" aria-labelledby="note-title">
-  <form method="dialog" class="dialog-close"><button class="quiet close">关闭</button></form>
-  <h2 id="note-title">景点留言</h2>
-  <form id="note-form">
-    <label for="note">这一站，你想记住什么？</label>
-    <textarea id="note" rows="4" maxlength="300" required></textarea>
-    <button class="button primary" type="submit">保存留言</button>
-    <p id="note-status" role="status"></p>
-  </form>
-</dialog>
-</body>
+<body><main id="workshop"></main></body>
 </html>

@@ -1,0 +1,363 @@
+import { readStops, writeStop } from '../journey-data.js'
+import { signature, extractPattern, identify } from './extract.js'
+import { openCamera, stopCamera, capturePhoto, readPhoto } from '../pine-diary/camera.js'
+import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, tintedMask, paperSurface, paperImages } from './printing.js'
+import { readDraft, writeDraft, collection } from './storage.js'
+
+const root = document.querySelector('#workshop')
+const byId = id => document.getElementById(id)
+const button = (id,label,kind='secondary') => `<button type="button" id="${id}" class="${kind}">${label}</button>`
+const on = (id,fn) => byId(id).addEventListener('click',fn)
+const actions = (...items) => `<div class="print-actions">${items.join('')}</div>`
+const imageDir = './assets/workshop/'
+const artDir = imageDir + 'new/'
+const artworkNames = { window:'window_lattice',gate:'meander',tile:'diamond_flower',fish:'double_fish' }
+const paperNames = { xuan:'xuan',bamboo:'maobian',mulberry:'chupi' }
+const inkNames = { soot:'black',red:'vermilion',blue:'blue' }
+const artwork = new Map()
+const asset = name => artDir + name + '.webp'
+const img = (name,alt='',className='') => `<img class="${className}" src="${asset(name)}" alt="${alt}">`
+function loadArt(name) {
+  const image = new Image()
+  image.src = asset(name)
+  return image.decode().then(()=>image)
+}
+const maskFor = (card,mirrored=false) => patternMask(card.paths,mirrored,
+  card.photoDerived ? undefined : artwork.get(card.id))
+const exit = () => location.assign('./#route')
+const stages = ['carve','materials','ink','press','result']
+const titles = { carve:'循线刻版', materials:'选纸选墨', ink:'刷色上版', press:'覆纸印制', result:'揭纸成画' }
+const unlocked = () => Boolean(readStops().xixinan?.time)
+let cards, references, state = readDraft(), stream, generation = 0
+let facing = 'environment'
+
+async function loadCards() {
+  const response = await fetch('./print-workshop/patterns.json')
+  if (!response.ok) throw new Error('纹样图鉴暂未加载，请重试。')
+  return response.json()
+}
+function closeCamera() {
+  generation++
+  stopCamera(stream)
+  stream = null
+}
+function screen(phase,title,markup,back=cover) {
+  closeCamera()
+  root.dataset.phase = phase
+  root.innerHTML = `<header><button type="button" id="back" aria-label="返回">${img('controls/back')}</button><h1 tabindex="-1">${title}</h1></header><section class="print-screen">${markup}</section>`
+  on('back',back)
+  root.querySelector('h1').focus({preventScroll:true})
+}
+function cover() {
+  screen('cover','徽州拾纹',`<div class="print-cover-hero">${img('mascot/xiaobu_idle','小布')}</div>
+    <div class="print-cover-actions">${button('start',unlocked() ? '开始拾纹' : '西溪南打卡后解锁','primary')}
+    ${actions(button('catalog','纹样图鉴'),button('gallery','我的版画'))}</div>`,exit)
+  byId('start').disabled = !unlocked()
+  on('start',()=>{
+    if (state && stages.includes(state.stage)) return showStage(state.stage)
+    collect()
+  })
+  on('catalog',catalog)
+  on('gallery',gallery)
+}
+function collect() {
+  screen('collect','拾取纹样',`<figure class="photo-example">${img('mascot/xiaobu_camera','小布')}</figure>
+    ${button('photo','拍照拾纹','primary')}<h2>选择模板</h2><div class="sample-grid" id="samples"></div>`)
+  for (const card of cards) {
+    const option=document.createElement('button')
+    const preview=makeCanvas()
+    preview.getContext('2d').drawImage(tintedMask(maskFor(card),'#56814c'),0,0)
+    preview.setAttribute('aria-hidden','true')
+    option.append(preview,document.createTextNode(card.title))
+    option.addEventListener('click',()=>{
+      start(card,'template')
+    })
+    byId('samples').append(option)
+  }
+  on('photo',camera)
+}
+function camera() {
+  screen('camera','拍摄纹样',`<video id="feed" autoplay muted playsinline></video>
+    <div class="viewfinder" aria-hidden="true"></div><p id="camera-status" role="status">将纹样完整收入取景框</p>
+    <div class="print-camera-controls">
+      <button type="button" id="upload" aria-label="相册"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4"/><path d="m4 24 8-8 5 5 4-4 7 7"/><circle cx="22" cy="12" r="2"/></svg></button>
+      <button type="button" id="shutter" aria-label="拍照"></button>
+      <button type="button" id="flip" aria-label="切换镜头"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 11a3 3 0 0 1 3-3h4l2-3h8l2 3h4a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z"/><path d="M11 16a6 6 0 0 1 10-2l2 2m0-4v4h-4m2 3a6 6 0 0 1-10 2l-2-2m0 4v-4h4"/></svg></button>
+    </div>
+    <input type="file" accept="image/*" id="file" hidden>`,collect)
+  const token=generation
+  byId('shutter').disabled=true
+  void openCamera(facing).then(async candidate=>{
+    if (generation!==token) return stopCamera(candidate)
+    stream=candidate
+    byId('feed').srcObject=stream
+    await byId('feed').play()
+    if (generation===token) byId('shutter').disabled=false
+  }).catch(()=>{
+    if (generation===token) byId('camera-status').textContent='相机暂不可用，可以从相册上传。'
+  })
+  on('upload',()=>byId('file').click())
+  on('flip',()=>{ facing=facing==='environment'?'user':'environment';camera() })
+  byId('file').addEventListener('change',async event=>{
+    const file=event.target.files[0]
+    event.target.value=''
+    if (!file) return
+    try {
+      const photo=await readPhoto(file)
+      if(generation===token) await preparePhoto(photo,token)
+    } catch {
+      if(generation===token) byId('camera-status').textContent='无法读取照片，请重试。'
+    }
+  })
+  on('shutter',()=>{
+    try { void preparePhoto(capturePhoto(byId('feed')),token) }
+    catch { byId('camera-status').textContent='相机尚未准备好。' }
+  })
+}
+async function preparePhoto(photo,token) {
+  const status=byId('camera-status')
+  status.textContent='正在提取照片中的线条…'
+  try {
+    const img=new Image()
+    img.src=photo
+    await img.decode()
+    if(generation!==token) return
+    const sampled=signature(img)
+    const paths=extractPattern(sampled)
+    if(!paths) {
+      status.textContent='没有找到清晰线条。请靠近纹样，避开反光后重拍。'
+      return
+    }
+    const match = cards.find(card=>card.id===identify(sampled,references))
+    confirmPhoto(photo,paths,match)
+  } catch {
+    if(generation===token) status.textContent='无法提取纹样，请重新拍摄。'
+  }
+}
+function confirmPhoto(photo,paths,match) {
+  screen('confirm','确认纹样',`<div class="print-compare"><figure><img id="source-photo" alt="实景照片"><figcaption>实景照片</figcaption></figure>
+    <figure><canvas id="linework" width="640" height="640" aria-label="从照片提取的线稿"></canvas><figcaption id="line-caption">提取线稿</figcaption></figure></div>
+    ${actions(button('retake','重新拍摄'),button('accept','确认使用','primary'))}`,camera)
+  byId('source-photo').src=photo
+  byId('linework').getContext('2d').drawImage(tintedMask(patternMask(paths),'#315a37'),0,0)
+  on('retake',camera)
+  if (match) byId('line-caption').textContent = '相似纹样 · '+match.title
+  on('accept',()=>start({id:match?.id??'photo',title:match?.title??'实景拾纹',paths,photoDerived:true},'photo'))
+}
+function start(card,source) {
+  state={ id:crypto.randomUUID(), card, source, stage:'carve', ink:'red', paper:'xuan', progress:{} }
+  writeDraft(state)
+  showStage('carve')
+}
+function showStage(stage) {
+  if (!unlocked() || !state) return cover()
+  state.stage=stage
+  writeDraft(state)
+  if (stage==='materials') return materials()
+  if (stage==='result') return result()
+  const props={
+    carve:{ hint:'沿纹样两侧滑动刻刀，刻低不印色的部分。', tool:'刻刀', next:'选纸选墨', target:'materials', radius:29, threshold:90 },
+    ink:{ hint:'拖动排刷，把印色刷在木版凸起的纹样上。', tool:'排刷', next:'覆纸印制', target:'press', radius:48, threshold:94 },
+    press:{ hint:'拖动长方形棕擦，均匀擦压纸面。', tool:'木柄棕擦', next:'揭纸', target:'result', radius:52, threshold:94 }
+  }[stage]
+  screen(stage,titles[stage],`<p class="print-hint">${props.hint}</p><div class="bench-mascot">${img('mascot/xiaobu_idle','小布')}</div>
+    <div class="printing-board"><canvas id="board" width="640" height="640" aria-label="${props.hint}"></canvas><span id="tool" class="print-tool" aria-hidden="true" hidden>${img('props/'+({carve:'carving_knife',ink:'flat_brush',press:'palm_rubbing_tool'}[stage]))}</span></div>
+    <label class="print-meter">完成度 <output id="percent"></output><progress id="progress" max="100" value="0"></progress></label>
+    ${actions(button('reset','重来'),button('next',props.next,'primary'))}`,
+    stage==='carve' ? collect : ()=>showStage(stage==='ink'?'materials':'ink'))
+  const board=byId('board')
+  const mask=maskFor(state.card,true)
+  const coverage=createCoverage(mask,stage,state.progress[stage])
+  const ctx=board.getContext('2d')
+  const grain=makeCanvas()
+  const wood=grain.getContext('2d')
+  wood.fillStyle='#eab879'
+  wood.fillRect(0,0,640,640)
+  for(let i=0;i<36;i++){
+    wood.strokeStyle=i%3?'#ad703729':'#fff0b75c'
+    wood.lineWidth=2+i%4
+    wood.beginPath()
+    wood.moveTo(0,i*19)
+    wood.quadraticCurveTo(290,i*19+18,640,i*19)
+    wood.stroke()
+  }
+  const page=makeCanvas()
+  paperSurface(page.getContext('2d'),state.paper)
+  const ink=tintedMask(mask,inks[state.ink].color)
+  const relief=tintedMask(mask,'#fff4c8')
+  function render() {
+    ctx.drawImage(stage==='press'?page:grain,0,0)
+    if(stage==='carve') {
+      ctx.fillStyle='#a16a3f'
+      for(const [x,y] of coverage.marks()) ctx.fillRect(x,y,13.4,13.4)
+      ctx.drawImage(relief,0,0)
+    } else if(stage==='ink') {
+      ctx.drawImage(relief,0,0)
+      ctx.drawImage(tintedMask(mask,inks[state.ink].color,coverage),0,0)
+    } else {
+      ctx.save()
+      ctx.globalAlpha=.17
+      ctx.drawImage(ink,0,0)
+      ctx.restore()
+      ctx.drawImage(tintedMask(mask,inks[state.ink].color,coverage),0,0)
+    }
+    const percentage=coverage.percent
+    byId('percent').value=percentage+'%'
+    byId('progress').value=percentage
+    byId('next').disabled=percentage<props.threshold
+  }
+  function persist() {
+    state.progress[stage]=coverage.values
+    writeDraft(state)
+  }
+  let pointer, previous
+  function move(event) {
+    const rect=board.getBoundingClientRect()
+    const point=[(event.clientX-rect.left)*640/rect.width,(event.clientY-rect.top)*640/rect.height]
+    const from=previous??point
+    const samples=Math.max(1,Math.ceil(Math.hypot(point[0]-from[0],point[1]-from[1])/10))
+    for(let i=1;i<=samples;i++) coverage.mark(from.map((n,j)=>n+(point[j]-n)*i/samples),props.radius)
+    previous=point
+    const tool=byId('tool')
+    tool.hidden=false
+    tool.style.left=(point[0]/6.4)+'%'
+    tool.style.top=(point[1]/6.4)+'%'
+    render()
+  }
+  board.addEventListener('pointerdown',event=>{
+    if(pointer!==undefined || event.button!==0) return
+    pointer=event.pointerId
+    board.setPointerCapture(pointer)
+    move(event)
+  })
+  board.addEventListener('pointermove',event=>{ if(event.pointerId===pointer) move(event) })
+  for(const type of ['pointerup','pointercancel','lostpointercapture']) board.addEventListener(type,event=>{
+    if(event.pointerId!==pointer) return
+    pointer=previous=undefined
+    byId('tool').hidden=true
+    persist()
+  })
+  on('reset',()=>{ coverage.clear();persist();render() })
+  on('next',()=>{
+    if(coverage.percent<props.threshold)return
+    persist()
+    if(stage!=='press')return showStage(props.target)
+    byId('next').disabled=true
+    byId('reset').disabled=true
+    byId('back').disabled=true
+    board.classList.add('peel')
+    setTimeout(()=>showStage('result'),matchMedia('(prefers-reduced-motion: reduce)').matches?0:520)
+  })
+  render()
+}
+
+function materials() {
+  const group=(name,label,items)=>`<fieldset><legend>${label}</legend><div class="material-grid">${Object.entries(items).map(([id,value])=>
+    `<label><input type="radio" name="${name}" value="${id}" ${state[name]===id?'checked':''}>${img('props/'+(name==='ink'?'ink_'+inkNames[id]:'paper_stack_'+paperNames[id]),'','material-shape')}${value.label}</label>`).join('')}</div></fieldset>`
+  screen('materials','选纸选墨',`${group('ink','选择印色',inks)}${group('paper','选择纸张',papers)}
+    <canvas id="material-preview" width="640" height="640" aria-label="印色和纸张预览"></canvas>${button('begin-ink','开始刷色','primary')}`,()=>showStage('carve'))
+  const mask=maskFor(state.card)
+  const preview=()=>stamp(byId('material-preview'),mask,state.ink,state.paper)
+  root.querySelectorAll('input').forEach(input=>input.addEventListener('change',()=>{
+    state[input.name]=input.value
+    if(input.name==='ink') delete state.progress.ink
+    delete state.progress.press
+    writeDraft(state)
+    preview()
+  }))
+  on('begin-ink',()=>showStage('ink'))
+  preview()
+}
+
+function result() {
+  screen('result','揭纸成画',`<div class="print-result">${img('mascot/xiaobu_jump','小布')}<canvas id="work" width="640" height="640" aria-label="完成版画"></canvas></div>
+    <h2 id="work-title"></h2><p>${papers[state.paper].label} · ${inks[state.ink].label}</p><p id="result-status" role="status"></p>
+    ${actions(button('another','再做一张'),button('save','收藏版画','primary'))}`,cover)
+  byId('work-title').textContent=state.card.title
+  transferPrint(byId('work'),maskFor(state.card,true),state.ink,state.paper,state.progress)
+  state.finishedAt ??= new Date().toISOString()
+  writeDraft(state)
+  try { if(unlocked()) writeStop('xixinan',{completed:true}) }
+  catch { byId('result-status').textContent='旅程完成记录暂未同步。' }
+  on('another',()=>{ state=null;writeDraft(null);collect() })
+  on('save',async ()=>{
+    const save=byId('save')
+    save.disabled=true
+    try {
+      const {id,card,ink,paper,source,finishedAt}=state
+      await collection('readwrite',store=>store.put({id,title:card.title,patternId:card.id,ink,paper,source,finishedAt,image:byId('work').toDataURL('image/webp',.9)}))
+      if(save.isConnected) save.textContent='已收藏'
+    } catch {
+      if(save.isConnected) {
+        save.disabled=false
+        byId('result-status').textContent='收藏失败，请重试。'
+      }
+    }
+  })
+}
+
+function catalog() {
+  screen('catalog','纹样图鉴','<div class="catalog-list" id="entries"></div>')
+  for(const card of cards){
+    const section=document.createElement('article')
+    const canvas=makeCanvas()
+    const title=document.createElement('h2')
+    const detail=document.createElement('p')
+    canvas.getContext('2d').drawImage(tintedMask(maskFor(card),unlocked()?'#42633e':'#84827b'),0,0)
+    title.textContent=card.title
+    detail.textContent=(unlocked()?'已解锁 · ':'未解锁 · ')+card.description
+    section.append(canvas,title,detail)
+    byId('entries').append(section)
+  }
+}
+
+async function gallery() {
+  screen('gallery','我的版画','<div id="entries" class="catalog-list"></div><p id="gallery-status" role="status"></p>')
+  const target=byId('entries')
+  try {
+    const works=await collection('readonly',store=>store.getAll())
+    if(!target.isConnected)return
+    for(const work of works.sort((a,b)=>b.finishedAt.localeCompare(a.finishedAt))){
+      const entry=document.createElement('button')
+      const image=new Image()
+      image.src=work.image
+      image.alt=''
+      entry.append(image,document.createTextNode(work.title))
+      entry.addEventListener('click',()=>detail(work))
+      target.append(entry)
+    }
+    if(!works.length) byId('gallery-status').textContent='收藏的版画会出现在这里。'
+  } catch {
+    if(target.isConnected) byId('gallery-status').textContent='暂时无法读取收藏。'
+  }
+}
+
+function detail(work) {
+  screen('detail','版画详情','<img id="collected-print" alt="收藏的版画"><h2 id="collected-name"></h2><p id="collected-info"></p><a class="download" id="download" download="徽州拾纹.webp">下载版画</a>',gallery)
+  byId('collected-print').src=work.image
+  byId('download').href=work.image
+  byId('collected-name').textContent=work.title
+  byId('collected-info').textContent=[
+    new Intl.DateTimeFormat('zh-CN',{dateStyle:'long',timeZone:'Asia/Shanghai'}).format(new Date(work.finishedAt)),
+    work.source==='photo'?'实景照片':'传统纹样模板',papers[work.paper].label,inks[work.ink].label
+  ].join(' · ')
+}
+
+window.addEventListener('pagehide',closeCamera)
+window.addEventListener('pageshow',event=>{ if(event.persisted && root.dataset.phase==='camera')camera() })
+try {
+  cards=await loadCards()
+  await Promise.all([
+    ...Object.entries(artworkNames).map(async ([id,name])=>artwork.set(id,await loadArt('patterns/'+name))),
+    ...Object.entries(paperNames).map(async ([id,name])=>paperImages.set(id,await loadArt('props/paper_'+name)))
+  ])
+  references=cards.map(card=>({ id:card.id, mask:signature(tintedMask(maskFor(card),'#222')) }))
+    .filter(item=>item.mask)
+  const requested=new URLSearchParams(location.search).get('view')
+  if(requested==='catalog') catalog()
+  else if(requested==='gallery') void gallery()
+  else cover()
+} catch {
+  screen('error','徽州拾纹',button('reload','重新加载','primary'),exit)
+  on('reload',()=>location.reload())
+}

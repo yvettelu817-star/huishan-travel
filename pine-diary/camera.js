@@ -5,25 +5,8 @@ export const famousPines = [
   { id: 'dream-brush', name: '梦笔生花' }
 ]
 
-export async function identifyPine(photo, checkIn, signal) {
-  if (!location.hostname.endsWith('.github.io')) {
-    try {
-      const response = await fetch('./api/pine-recognition', {
-        method:'POST', headers:{ 'Content-Type':'application/json' },
-        body:JSON.stringify({ photo }), signal
-      })
-      if (response.ok) {
-        const { id } = await response.json()
-        const pine = famousPines.find(item => item.id === id)
-        return pine ? { ...pine, source:'photo' } : null
-      }
-    } catch (error) {
-      if (signal?.aborted) throw error
-    }
-  }
-  // The static edition has no vision backend. Use the actual NFC unlock context.
-  const pine = famousPines.find(item => item.id === checkIn)
-  return pine ? { ...pine, source:'check-in' } : null
+export function pineFromCheckIn(checkIn) {
+  return famousPines.find(item => item.id === checkIn) ?? null
 }
 
 export function openCamera(facingMode = 'environment') {

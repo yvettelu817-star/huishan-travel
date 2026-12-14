@@ -1,6 +1,6 @@
 import { readStops } from './journey-data.js'
 import { stages, createObservationRound } from './pine-diary/observation.js?v=one-question'
-import { famousPines, openCamera, stopCamera, capturePhoto, readPhoto, identifyPine } from './pine-diary/camera.js?v=full-screen'
+import { famousPines, openCamera, stopCamera, capturePhoto, readPhoto, pineFromCheckIn } from './pine-diary/camera.js?v=on-device'
 import { listPatrolRecords, savePatrolRecord } from './pine-diary/records.js?v=one-question'
 
 const game = document.querySelector('#patrol')
@@ -31,7 +31,6 @@ const buttonArt = new Set(['start','history','map','healthy','abnormal','save'])
 const button = (label, id, style='') => `<button type="button" id="${id}" class="${style}${buttonArt.has(id) ? ' painted-button' : ''}">${buttonArt.has(id) ? art('btn-'+id,label) : label}</button>`
 const titleArt = { '守松日记':'diary', '松针观察':'needles', '树枝观察':'branches', '树皮观察':'bark', '名松地图':'map' }
 const wire = (id, fn) => byId(id).addEventListener('click', fn)
-let recognitionRequest
 let stream, cameraEpoch = 0, facing = 'environment', pendingPhoto, draft, round, feedbackTimer
 
 function releaseCamera() {
@@ -42,7 +41,6 @@ function releaseCamera() {
 function screen(name, title, body, back = cover) {
   releaseCamera()
   clearTimeout(feedbackTimer)
-  recognitionRequest?.abort()
   game.dataset.screen = name
   game.innerHTML = `<header><button type="button" id="back" aria-label="返回">${art('clean-back','')}</button><h1 tabindex="-1">${name === 'cover' || titleArt[title] ? art('title-' + (name === 'cover' ? 'cover' : titleArt[title]),title) : title}</h1></header>${body}`
   game.scrollTop = 0
@@ -118,12 +116,12 @@ function camera() {
   void startPreview()
 }
 
-async function confirmPhoto(photo) {
+function confirmPhoto(photo) {
   const dialog = byId('recognition')
   if (!dialog || dialog.open || pendingPhoto) return
   pendingPhoto = photo
-  recognitionRequest = new AbortController()
-  dialog.innerHTML = `<h2 id="recognition-title">正在确认名松</h2>
+  const pine = pineFromCheckIn(readStops()['greeting-pine']?.time ? 'greeting-pine' : null)
+  dialog.innerHTML = `<h2 id="recognition-title">本轮巡护对象</h2>
     <img class="photo" alt="本轮拍摄的照片"><p id="recognition-status" role="status"></p>
     <p id="confirm-error" role="status"></p>
     ${button('开始检查','inspect','primary')}${button('重新拍摄','retake','text')}`
@@ -131,17 +129,12 @@ async function confirmPhoto(photo) {
   byId('inspect').hidden = true
   wire('retake', () => dialog.close())
   dialog.addEventListener('close', () => {
-    recognitionRequest?.abort()
-    pendingPhoto = null
+      pendingPhoto = null
   }, { once:true })
   dialog.showModal()
-  const pine = await identifyPine(photo, readStops()['greeting-pine']?.time ? 'greeting-pine' : null,
-    recognitionRequest.signal).catch(() => null)
-  if (!dialog.open || !dialog.isConnected || pendingPhoto !== photo) return
-  byId('recognition-title').textContent = pine?.source === 'photo' ? '发现名松！' : pine ? '本轮巡护对象' : '暂未认出名松'
-  byId('recognition-status').textContent = !pine
-    ? '请拍清整棵松树及周围景物后重试。'
-    : pine.name + (pine.source === 'photo' ? ' · 照片识别结果' : ' · 本轮迎客松打卡点')
+  byId('recognition-status').textContent = pine
+    ? pine.name + ' · 根据本轮打卡地点确认'
+    : '未找到本轮打卡地点，请从路线页打卡后再试。'
   if (!pine) return
   byId('inspect').hidden = false
   wire('inspect', async () => {
@@ -152,7 +145,7 @@ async function confirmPhoto(photo) {
       if (!response.ok) throw new Error('无法加载题库。')
       const nextRound = createObservationRound(await response.json())
       if (!dialog.open || !dialog.isConnected) return
-      draft = { id:crypto.randomUUID(), pineId:pine.id, pineName:pine.name, recognitionSource:pine.source, photo, patrolledAt:new Date().toISOString() }
+      draft = { id:crypto.randomUUID(), pineId:pine.id, pineName:pine.name, recognitionSource:'check-in', photo, patrolledAt:new Date().toISOString() }
       round = nextRound
       observe()
     } catch (error) {

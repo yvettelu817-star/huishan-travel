@@ -102,7 +102,6 @@ button.primary { background:linear-gradient(#79bb38,#4d9130); border:1px solid #
 #patrol[data-screen="observe"] .row { flex:none; margin-bottom:clamp(6px,3.5dvh,28px); }
 .notebook { position:relative; padding:14px; border-radius:26px; background:#fffbee; box-shadow:0 5px 18px #46654b24; }
 .notebook .photo { width:58%; max-height:22dvh; margin:0 10px 10px 0; float:left; }
-.notebook #record-name { padding-top:14px; }
 .notebook .scores-card { clear:both; }
 .notebook .writer { position:absolute; top:clamp(82px,14dvh,122px); left:3px; width:60px; height:60px; }
 .notebook #scores { display:grid; gap:6px; }
@@ -158,8 +157,6 @@ button.painted-button {
   background:#fff8e7; margin-bottom:min(5dvh,42px);
 }
 .notebook .photo { width:100%; height:100%; min-height:0; max-height:none; margin:0; grid-column:1; grid-row:1; }
-.notebook #record-name { margin:0; align-self:center; transform:translateY(-50%); text-align:center; color:#346625; padding:0; }
-.notebook #record-date { grid-column:2; grid-row:1; align-self:center; text-align:center; transform:translateY(90%); margin:0; font-size:clamp(11px,3.4vw,14px); }
 .notebook .writer { top:clamp(38px,15dvh,128px); left:-8px; width:clamp(42px,8dvh,64px); height:auto; z-index:1; }
 .notebook .scores-card { grid-column:1/-1; padding:0; margin:0; background:none; }
 .painted-label { display:flex; justify-content:center; align-items:center; margin:3px 0; }
@@ -181,7 +178,6 @@ button.painted-button {
   .notebook { margin-bottom:0; }
   #feedback { min-height:2.25em; font-size:12px; }
 }
-.notebook #record-name { grid-column:2; grid-row:1; }
 .notebook #scores li { min-height:clamp(24px,4dvh,34px); }
 @media(min-height:681px) {
   #patrol[data-screen="observe"] .row { margin-bottom:5dvh; }
@@ -226,3 +222,16 @@ body:has([data-screen="camera"]) { background:#182822; }
 #camera-status:empty { display:none; }
 #recognition [hidden] { display:none; }
 @media(max-height:680px) { .camera-actions .camera-hint { margin-bottom:14px; } }
+
+.record-label { display:grid; justify-items:center; align-content:center; gap:clamp(5px,1.15dvh,11px); min-width:0; text-align:center; margin-bottom:10px; }
+.notebook .record-label { grid-column:2; grid-row:1; margin:0; }
+#record-name { color:#306a22; font-family:Huishan,'PingFang SC',sans-serif; font-weight:900; font-size:clamp(17px,5.4vw,28px); line-height:1.12; margin:0; }
+#record-name img { display:block; width:min(100%,105px); height:auto; margin:auto; }
+.record-date-pill {
+  display:inline-flex; justify-content:center; align-items:center; gap:4px; max-width:100%;
+  border-radius:999px; padding:4px clamp(5px,1.7vw,9px); border:1px solid #dce6aa;
+  background:#ebf1bf; box-shadow:inset 0 -2px #dfe7ae; color:#30681e;
+  font-family:Huishan,ui-rounded,'PingFang SC',system-ui,sans-serif; font-weight:800;
+  font-size:clamp(11px,3.45vw,15px); white-space:nowrap; line-height:1.3;
+}
+.record-date-pill svg { flex:none; width:1.1em; height:1.1em; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linejoin:round; stroke-linecap:round; }

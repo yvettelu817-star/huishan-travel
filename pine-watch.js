@@ -24,6 +24,7 @@ standalone.addEventListener('change',fitStage)
 fitStage()
 
 const dateLabel = new Intl.DateTimeFormat('zh-CN', { dateStyle:'long', timeZone:'Asia/Shanghai' })
+const cardDateLabel = new Intl.DateTimeFormat('zh-CN', { month:'numeric', day:'numeric', timeZone:'Asia/Shanghai' })
 const byId = id => document.getElementById(id)
 const artRoot = './assets/pine-diary/'
 const art = (name, alt) => `<img src="${artRoot}${name}.webp" alt="${alt}">`
@@ -185,13 +186,22 @@ function observe() {
 
 function recordMarkup() {
   return `<img class="photo" id="record-photo" alt="本轮巡护的名松">
-    <h2 id="record-name"></h2><p id="record-date"></p>
+    <div class="record-label">
+      <h2 id="record-name"></h2>
+      <div class="record-date-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v5m10-5v5M3 10h18m-14 4h1m3 0h1m3 0h1m-9 3h1m3 0h1m3 0h1"/></svg><time id="record-date"></time></div>
+    </div>
     <section class="card scores-card"><h2 class="painted-label">${art('label-scores','本轮观察记录')}</h2><ul id="scores"></ul></section>`
 }
 function populateRecord(record) {
   byId('record-photo').src = record.photo
-  byId('record-name').textContent = record.pineName
-  byId('record-date').textContent = dateLabel.format(new Date(record.patrolledAt))
+  const name = byId('record-name')
+  if (record.pineId === 'greeting-pine' && record.pineName === '迎客松') name.innerHTML = art('name-greeting',record.pineName)
+  else name.textContent = record.pineName
+  const date = new Date(record.patrolledAt)
+  const time = byId('record-date')
+  time.dateTime = record.patrolledAt
+  time.textContent = cardDateLabel.format(date)
+  time.setAttribute('aria-label',dateLabel.format(date))
   for (const stage of stages) {
     const item = document.createElement('li')
     const samples = record.answers.filter(answer => answer.category === stage.id)

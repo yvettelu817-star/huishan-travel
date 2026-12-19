@@ -85,7 +85,7 @@ legend { font-weight:bold; }
   background:#fff5da var(--scene) center/cover no-repeat;
   padding-top:max(clamp(34px,7.4dvh,65px),calc(env(safe-area-inset-top) + 8px));
 }
-#workshop[data-phase="cover"] { --scene:url('./assets/workshop/new/backgrounds/cover.webp'); }
+#workshop[data-phase="cover"] { --scene:url('./assets/workshop/new/backgrounds/cover-composed.webp'); }
 #workshop[data-phase="collect"] { --scene:url('./assets/workshop/new/backgrounds/pickup.webp'); }
 #workshop[data-phase="result"] { --scene:url('./assets/workshop/new/backgrounds/ending.webp'); }
 #workshop[data-phase="camera"] { background:#192b23; }
@@ -164,7 +164,7 @@ legend { font-weight:bold; }
 /* Paint behind the whole standalone viewport and keep controls above its inset. */
 html:has(#workshop[data-phase="cover"]), body:has(#workshop[data-phase="cover"]) { width:100%; height:var(--workshop-height,100dvh); }
 body:has(#workshop[data-phase="cover"]) {
-  background:#fff8e9 url('./assets/workshop/new/backgrounds/cover.webp') center bottom / cover no-repeat;
+  background:#fff8e9 url('./assets/workshop/new/backgrounds/cover-composed.webp') center bottom / cover no-repeat;
 }
 #workshop[data-phase="cover"] {
   --bottom:max(12px,env(safe-area-inset-bottom),calc(var(--workshop-extra,0px) + 9px));
@@ -175,25 +175,12 @@ body:has(#workshop[data-phase="cover"]) {
 #workshop[data-phase="cover"] #back { position:absolute; inset:0 auto auto 0; }
 #workshop[data-phase="cover"] h1 { font-family:'Kaiti SC',KaiTi,'PingFang SC',serif; font-size:clamp(34px,11.5vw,52px); }
 .print-cover-subtitle { font-size:clamp(11px,3.65vw,16px); font-family:'Kaiti SC',KaiTi,serif; font-weight:bold; }
-.print-cover-hero { position:relative; display:block; padding:0; overflow:visible; }
-.print-cover-hero img { position:absolute; height:auto; margin:0; pointer-events:none; }
-.print-cover-hero .cover-mascot { width:44%; top:39%; left:3%; }
-.print-cover-hero .cover-block { width:43%; top:62%; left:29%; transform:rotate(-12deg) scaleY(.76); filter:drop-shadow(0 6px 3px #61341545); }
-.print-cover-hero .cover-knife { width:18%; top:66%; left:70%; transform:rotate(75deg); }
-.print-cover-hero .cover-ink { width:17%; }
-.print-cover-hero .cover-ink-red { top:54%; right:10%; }
-.print-cover-hero .cover-ink-blue { top:62%; right:0; }
-.print-cover-hero .cover-paper { width:21%; top:72%; left:0; }
-.cover-sample { position:absolute; width:24%; aspect-ratio:1.14; padding:5%; background:#fff7e3; box-shadow:0 3px 4px #7c52363b; }
-.cover-sample i { display:block; width:100%; height:100%; background:currentColor; mask:var(--sample) center/contain no-repeat; }
-.cover-sample-blue { top:82%; left:6%; color:#557b9f; transform:rotate(-13deg); }
-.cover-sample-green { top:87%; left:40%; color:#608356; transform:rotate(-8deg); }
-.cover-sample-red { top:79%; right:2%; color:#cc684a; transform:rotate(-17deg); }
 .print-cover-actions { position:relative; z-index:1; margin-bottom:clamp(6px,1.5dvh,14px); gap:clamp(6px,2dvh,17px); }
 .print-cover-actions #start { width:68%; min-height:clamp(44px,7dvh,61px); font-size:clamp(17px,5vw,24px); }
 .print-cover-actions .secondary { min-height:clamp(44px,6.4dvh,56px); }
-@media (max-height:670px) {
-  .print-cover-hero .cover-mascot { top:32%; width:37%; }
-  .print-cover-hero .cover-block { top:56%; width:37%; }
-  .cover-sample { width:19%; padding:4%; }
-}
+
+#workshop[data-phase="cover"] h1 img { display:block; width:min(84%,324px); height:auto; margin:auto; }
+#workshop[data-phase="cover"] header { padding-top:clamp(19px,2.5dvh,26px); }
+.print-cover-actions { gap:clamp(8px,2.25dvh,20px); }
+.print-cover-actions .secondary { display:flex; align-items:center; justify-content:center; gap:5px; font-family:'Kaiti SC',KaiTi,serif; font-size:clamp(14px,4.6vw,19px); }
+.print-cover-actions .secondary img { width:clamp(26px,10vw,45px); height:36px; object-fit:contain; }

@@ -63,24 +63,14 @@ function closeCamera() {
 function screen(phase,title,markup,back=cover) {
   closeCamera()
   root.dataset.phase = phase
-  root.innerHTML = `<header><button type="button" id="back" aria-label="返回">${img('controls/back')}</button><h1 tabindex="-1">${title}</h1></header><section class="print-screen">${markup}</section>`
+  root.innerHTML = `<header><button type="button" id="back" aria-label="返回">${img('controls/back')}</button><h1 tabindex="-1">${phase==='cover' ? img('controls/cover-title',title) : title}</h1></header><section class="print-screen">${markup}</section>`
   on('back',back)
   root.querySelector('h1').focus({preventScroll:true})
 }
 function cover() {
   screen('cover','徽州拾纹',`<p class="print-cover-subtitle">寻一方徽州纹样，印一张旅途记忆</p>
-    <div class="print-cover-hero">
-      ${img('mascot/xiaobu_holding_print','小布','cover-mascot')}
-      ${img('props/woodblock_example','','cover-block')}
-      ${img('props/carving_knife','','cover-knife')}
-      ${img('props/ink_vermilion','','cover-ink cover-ink-red')}
-      ${img('props/ink_blue','','cover-ink cover-ink-blue')}
-      ${img('props/paper_stack_xuan','','cover-paper')}
-      ${Object.entries({meander:'blue',diamond_flower:'green',double_fish:'red'}).map(([pattern,tone])=>
-        `<span class="cover-sample cover-sample-${tone}" aria-hidden="true"><i style="--sample:url('${asset('patterns/'+pattern)}')"></i></span>`).join('')}
-    </div>
     <div class="print-cover-actions">${button('start',unlocked() ? '开始拾纹' : '西溪南打卡后解锁','primary')}
-    ${actions(button('catalog','纹样图鉴'),button('gallery','我的版画'))}</div>`,exit)
+    ${actions(button('catalog',img('controls/cover-catalog')+'纹样图鉴'),button('gallery',img('controls/cover-gallery')+'我的版画'))}</div>`,exit)
   byId('start').disabled = !unlocked()
   on('start',()=>{
     if (state && stages.includes(state.stage)) return showStage(state.stage)

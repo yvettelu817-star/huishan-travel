@@ -1,7 +1,7 @@
 import { readStops, writeStop } from '../journey-data.js'
 import { signature, extractPattern, identify } from './extract.js'
 import { openCamera, stopCamera, capturePhoto, readPhoto } from '../pine-diary/camera.js'
-import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, tintedMask, paperSurface, paperImages } from './printing.js'
+import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, tintedMask, paperSurface, paperImages } from './printing.js?v=light-carve'
 import { readDraft, writeDraft, collection } from './storage.js'
 
 const root = document.querySelector('#workshop')
@@ -175,7 +175,7 @@ function showStage(stage) {
   if (stage==='materials') return materials()
   if (stage==='result') return result()
   const props={
-    carve:{ hint:'沿纹样两侧滑动刻刀，刻低不印色的部分。', tool:'刻刀', art:'carving_knife', meter:'刻版进度', reset:'重新刻版', next:'选纸选墨', target:'materials', radius:29, threshold:90 },
+    carve:{ hint:'沿浅色区域滑动刻刀，保留深色纹样。', tool:'刻刀', art:'carving_knife', meter:'刻版进度', reset:'重新刻版', next:'选纸选墨', target:'materials', radius:29, threshold:90 },
     ink:{ hint:'拖动排刷，把印色刷在木版凸起的纹样上。', tool:'排刷', art:'flat_brush', meter:'上色进度', reset:'重新上色', next:'覆纸印制', target:'press', radius:48, threshold:94 },
     press:{ hint:'拖动长方形棕擦，均匀擦压纸面。', tool:'木柄棕擦', art:'palm_rubbing_tool', meter:'擦压进度', reset:'重新擦压', next:'揭纸', target:'result', radius:52, threshold:94 }
   }[stage]
@@ -202,11 +202,15 @@ function showStage(stage) {
   }
   const paper=makeCanvas()
   paperSurface(paper.getContext('2d'),state.paper)
-  const relief=tintedMask(mask,'#fbe7b5')
+  const relief=tintedMask(mask,stage==='carve'?'#925a32':'#fbe7b5')
   const reliefShadow=tintedMask(mask,'#a3683c')
   const cuts = stage === 'ink' ? createCoverage(mask,'carve',state.progress.carve) : coverage
   function drawWood() {
     ctx.drawImage(grain,0,0)
+    if (stage==='carve') {
+      ctx.fillStyle='#fff1c5'
+      for(const [x,y] of cuts.targetPositions) ctx.fillRect(x,y,13.5,13.5)
+    }
     for(const [x,y] of cuts.marks()) {
       ctx.fillStyle='#d49457'
       ctx.fillRect(x,y,13.5,13.5)

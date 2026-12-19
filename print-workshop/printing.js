@@ -124,13 +124,20 @@ export function createCoverage(mask, phase, initial = []) {
     } else if (phase==='ink' ? onMotif : true) targets.add(key)
   }
   const visited = new Set(initial.filter(key=>targets.has(key)))
+  const position = key => [(key%cells)*step,Math.floor(key/cells)*step]
+  const targetPositions = [...targets].map(position)
   return {
     get percent() { return Math.floor(100*visited.size/Math.max(1,targets.size)) },
     get values() { return [...visited] },
     clear() { visited.clear() },
-    marks() { return [...visited].map(key=>[(key%cells)*step,Math.floor(key/cells)*step]) },
+    targetPositions,
+    marks() { return [...visited].map(position) },
     mark(point,radius) {
       const [px,py]=point
+      if (phase==='carve') {
+        const x=Math.floor(px/step), y=Math.floor(py/step)
+        if (x<0 || x>=cells || y<0 || y>=cells || !targets.has(y*cells+x)) return
+      }
       const height=phase==='press' ? radius*.66 : radius
       const r2=radius*radius
       for (let y=Math.max(0,Math.floor((py-height)/step));y<Math.min(cells,(py+height)/step);y++) {

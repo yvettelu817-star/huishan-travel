@@ -162,7 +162,7 @@ legend { font-weight:bold; }
 [data-phase="press"] .printing-board canvas { border-radius:3px; box-shadow:inset 0 0 0 2px #f5e1b3; }
 
 /* Paint behind the whole standalone viewport and keep controls above its inset. */
-html, body { width:100%; height:var(--workshop-height,100dvh); }
+html:has(#workshop[data-phase="cover"]), body:has(#workshop[data-phase="cover"]) { width:100%; height:var(--workshop-height,100dvh); }
 body:has(#workshop[data-phase="cover"]) {
   background:#fff8e9 url('./assets/workshop/new/backgrounds/cover.webp') center bottom / cover no-repeat;
 }

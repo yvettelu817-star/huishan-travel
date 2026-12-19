@@ -186,3 +186,16 @@ body:has(#workshop[data-phase="cover"]) {
 .print-cover-actions { gap:clamp(8px,2.25dvh,20px); }
 .print-cover-actions .secondary { display:flex; align-items:center; justify-content:center; gap:5px; font-family:'Kaiti SC',KaiTi,serif; font-size:clamp(14px,4.6vw,19px); }
 .print-cover-actions .secondary img { width:clamp(26px,10vw,45px); height:36px; object-fit:contain; }
+
+#workshop[data-phase="collect"] { --scene:url('./assets/workshop/new/backgrounds/pickup-reference.webp'); }
+[data-phase="collect"] .pickup-intro { margin:0; font-size:clamp(11px,3.4vw,14px); color:#286044; }
+#workshop[data-phase="collect"] .print-screen { gap:clamp(2px,1dvh,9px); }
+[data-phase="collect"] #photo { display:flex; justify-content:center; align-items:center; gap:7px; font-size:clamp(16px,5.5vw,24px); }
+[data-phase="collect"] #photo svg { width:1.15em; height:1.15em; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; }
+#workshop button.pickup-album { align-self:center; min-height:30px; padding:0 8px; border:0; background:#fff8e9b8; color:#2c6f4a; text-decoration:underline; }
+#workshop .pickup-status { color:#6e3b20; background:#fff8e7; padding:4px; font-size:13px; }
+#workshop .pickup-status:empty { display:none; }
+[data-phase="collect"] h2 { font-family:'Kaiti SC',KaiTi,serif; font-size:clamp(17px,5vw,23px); }
+#workshop[data-phase="collect"] .sample-grid { margin-bottom:clamp(3px,3.3dvh,28px); }
+#workshop[data-phase="collect"] h1 img { display:block; width:min(78%,202px); height:auto; margin:auto; }
+#workshop[data-phase="collect"] #photo { min-height:clamp(44px,7.5dvh,61px); width:min(81%,306px); }

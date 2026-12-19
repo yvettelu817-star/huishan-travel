@@ -63,7 +63,7 @@ function closeCamera() {
 function screen(phase,title,markup,back=cover) {
   closeCamera()
   root.dataset.phase = phase
-  root.innerHTML = `<header><button type="button" id="back" aria-label="返回">${img('controls/back')}</button><h1 tabindex="-1">${phase==='cover' ? img('controls/cover-title',title) : title}</h1></header><section class="print-screen">${markup}</section>`
+  root.innerHTML = `<header><button type="button" id="back" aria-label="返回">${img('controls/back')}</button><h1 tabindex="-1">${phase==='cover' ? img('controls/cover-title',title) : phase==='collect' ? img('controls/pickup-title',title) : title}</h1></header><section class="print-screen">${markup}</section>`
   on('back',back)
   root.querySelector('h1').focus({preventScroll:true})
 }
@@ -80,12 +80,17 @@ function cover() {
   on('gallery',gallery)
 }
 function collect() {
-  screen('collect','拾取纹样',`<figure class="photo-example">${img('mascot/xiaobu_camera','小布')}</figure>
-    ${button('photo','拍照拾纹','primary')}<h2>选择模板</h2><div class="sample-grid" id="samples"></div>`)
+  screen('collect','拾取纹样',`<p class="pickup-intro">选择喜欢的纹样，或寻找实景中的纹样</p>
+    <figure class="photo-example" role="img" aria-label="小布举着相机，在徽州院落里寻找窗棂纹样"></figure>
+    ${button('photo','<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 11a3 3 0 0 1 3-3h4l2-3h8l2 3h4a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z"/><circle cx="16" cy="17" r="5"/></svg>拍照识纹','primary')}
+    ${button('pickup-album','从相册选择 ›','pickup-album')}
+    <input type="file" accept="image/*" id="file" hidden>
+    <p id="camera-status" class="pickup-status" role="status"></p>
+    <h2>纹样模板</h2><div class="sample-grid" id="samples"></div>`)
   for (const card of cards) {
     const option=document.createElement('button')
     const preview=makeCanvas()
-    preview.getContext('2d').drawImage(tintedMask(maskFor(card),'#56814c'),0,0)
+    preview.getContext('2d').drawImage(tintedMask(maskFor(card),({window:'#cd8129',gate:'#2d669a',tile:'#5f8c40',fish:'#c96650'}[card.id] ?? '#56814c')),0,0)
     preview.setAttribute('aria-hidden','true')
     option.append(preview,document.createTextNode(card.title))
     option.addEventListener('click',()=>{
@@ -94,6 +99,7 @@ function collect() {
     byId('samples').append(option)
   }
   on('photo',camera)
+  bindPhotoInput('pickup-album')
 }
 function camera() {
   screen('camera','拍摄纹样',`<video id="feed" autoplay muted playsinline></video>
@@ -115,8 +121,16 @@ function camera() {
   }).catch(()=>{
     if (generation===token) byId('camera-status').textContent='相机暂不可用，可以从相册上传。'
   })
-  on('upload',()=>byId('file').click())
+  bindPhotoInput('upload')
   on('flip',()=>{ facing=facing==='environment'?'user':'environment';camera() })
+  on('shutter',()=>{
+    try { void preparePhoto(capturePhoto(byId('feed')),token) }
+    catch { byId('camera-status').textContent='相机尚未准备好。' }
+  })
+}
+function bindPhotoInput(trigger) {
+  const token = generation
+  on(trigger,()=>byId('file').click())
   byId('file').addEventListener('change',async event=>{
     const file=event.target.files[0]
     event.target.value=''
@@ -127,10 +141,6 @@ function camera() {
     } catch {
       if(generation===token) byId('camera-status').textContent='无法读取照片，请重试。'
     }
-  })
-  on('shutter',()=>{
-    try { void preparePhoto(capturePhoto(byId('feed')),token) }
-    catch { byId('camera-status').textContent='相机尚未准备好。' }
   })
 }
 async function preparePhoto(photo,token) {

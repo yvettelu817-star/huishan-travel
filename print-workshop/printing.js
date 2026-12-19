@@ -88,9 +88,7 @@ export function stamp(canvas, mask, inkId, paperId) {
   ctx.globalAlpha = 1
 }
 
-export function transferPrint(canvas, mask, inkId, paperId, progress) {
-  const inked = createCoverage(mask,'ink',progress.ink)
-  const rubbed = createCoverage(mask,'press',progress.press)
+export function rubbedImpression(mask, inkId, inked, rubbed) {
   const impression = tintedMask(mask,inks[inkId].color,inked)
   const pressLayer = makeCanvas()
   const pressContext = pressLayer.getContext('2d')
@@ -99,6 +97,13 @@ export function transferPrint(canvas, mask, inkId, paperId, progress) {
   const layer = impression.getContext('2d')
   layer.globalCompositeOperation = 'destination-in'
   layer.drawImage(pressLayer,0,0)
+  return impression
+}
+
+export function transferPrint(canvas, mask, inkId, paperId, progress) {
+  const inked = createCoverage(mask,'ink',progress.ink)
+  const rubbed = createCoverage(mask,'press',progress.press)
+  const impression = rubbedImpression(mask,inkId,inked,rubbed)
   const ctx = canvas.getContext('2d')
   paperSurface(ctx,paperId)
   ctx.save()

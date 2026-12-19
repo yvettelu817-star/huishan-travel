@@ -199,3 +199,22 @@ body:has(#workshop[data-phase="cover"]) {
 #workshop[data-phase="collect"] .sample-grid { margin-bottom:clamp(3px,3.3dvh,28px); }
 #workshop[data-phase="collect"] h1 img { display:block; width:min(78%,202px); height:auto; margin:auto; }
 #workshop[data-phase="collect"] #photo { min-height:clamp(44px,7.5dvh,61px); width:min(81%,306px); }
+
+#workshop:is([data-phase="carve"],[data-phase="materials"],[data-phase="ink"],[data-phase="press"]) h1 img {
+  display:block; width:min(100%,225px); height:auto; max-height:46px; object-fit:contain; margin:auto;
+}
+#workshop .print-hint {
+  align-self:center; padding:4px 10px; border-radius:13px;
+  background:linear-gradient(90deg,#e1efc500,#e1efc5 11%,#e1efc5 89%,#e1efc500);
+  color:#285e3d; font-family:'Kaiti SC',KaiTi,serif; font-weight:bold; font-size:clamp(12px,3.6vw,16px);
+}
+#workshop .work-tools { height:clamp(38px,9dvh,78px); align-items:end; margin-inline:7%; }
+#workshop .work-tools .bench-mascot { margin-left:auto; height:100%; width:auto; object-fit:contain; }
+#workshop .work-tools .stage-ink { height:85%; width:auto; object-fit:contain; }
+#workshop[data-phase="press"] .printing-board { border-color:#d6a267; border-radius:20px; }
+#workshop[data-phase="press"] .printing-board canvas { border-radius:14px; }
+#workshop[data-phase="press"] .print-tool { width:clamp(56px,26vw,112px); }
+@media(max-height:670px) {
+  #workshop .work-tools { height:40px; }
+  #workshop:is([data-phase="carve"],[data-phase="ink"],[data-phase="press"]) .printing-board { width:min(100%,44dvh); }
+}

@@ -1,7 +1,7 @@
 import { readStops, writeStop } from '../journey-data.js'
 import { signature, extractPattern, identify } from './extract.js'
 import { openCamera, stopCamera, capturePhoto, readPhoto } from '../pine-diary/camera.js'
-import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, tintedMask, paperSurface, paperImages } from './printing.js?v=light-carve'
+import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=rubbing-reveal'
 import { readDraft, writeDraft, collection } from './storage.js'
 
 const root = document.querySelector('#workshop')
@@ -63,7 +63,7 @@ function closeCamera() {
 function screen(phase,title,markup,back=cover) {
   closeCamera()
   root.dataset.phase = phase
-  root.innerHTML = `<header><button type="button" id="back" aria-label="返回">${img('controls/back')}</button><h1 tabindex="-1">${phase==='cover' ? img('controls/cover-title',title) : phase==='collect' ? img('controls/pickup-title',title) : title}</h1></header><section class="print-screen">${markup}</section>`
+  root.innerHTML = `<header><button type="button" id="back" aria-label="返回">${img('controls/back')}</button><h1 tabindex="-1">${phase==='cover' ? img('controls/cover-title',title) : phase==='collect' ? img('controls/pickup-title',title) : ['carve','materials','ink','press'].includes(phase) ? img('controls/stage-'+phase,title) : title}</h1></header><section class="print-screen">${markup}</section>`
   on('back',back)
   root.querySelector('h1').focus({preventScroll:true})
 }
@@ -187,9 +187,13 @@ function showStage(stage) {
   const props={
     carve:{ hint:'沿浅色区域滑动刻刀，保留深色纹样。', tool:'刻刀', art:'carving_knife', meter:'刻版进度', reset:'重新刻版', next:'选纸选墨', target:'materials', radius:29, threshold:90 },
     ink:{ hint:'拖动排刷，把印色刷在木版凸起的纹样上。', tool:'排刷', art:'flat_brush', meter:'上色进度', reset:'重新上色', next:'覆纸印制', target:'press', radius:48, threshold:94 },
-    press:{ hint:'拖动长方形棕擦，均匀擦压纸面。', tool:'木柄棕擦', art:'palm_rubbing_tool', meter:'擦压进度', reset:'重新擦压', next:'揭纸', target:'result', radius:52, threshold:94 }
+    press:{ hint:'滑动棕擦，均匀按压，让印纹逐步显现。', tool:'木柄棕擦', art:'palm_rubbing_tool', meter:'印制进度', reset:'重新印制', next:'揭纸成画', target:'result', radius:52, threshold:94 }
   }[stage]
-  screen(stage,titles[stage],`<p class="print-hint">${props.hint}</p><div class="work-tools"><span>${img('props/'+props.art)}${props.tool}</span>${img('mascot/xiaobu_idle','小布','bench-mascot')}</div>
+  screen(stage,titles[stage],`<p class="print-hint">${props.hint}</p>
+    <div class="work-tools">
+      ${stage==='carve' ? '' : img('props/ink_'+inkNames[state.ink],'印色','stage-ink')}
+      ${img('mascot/stage-'+stage,'小布','bench-mascot')}
+    </div>
     <div class="printing-board"><canvas id="board" width="640" height="640" aria-label="${props.hint}"></canvas><span id="tool" class="print-tool" aria-hidden="true" hidden>${img('props/'+props.art)}</span></div>
     <label class="print-meter">${props.meter} <output id="percent"></output><progress id="progress" max="100" value="0"></progress></label>
     ${actions(button('reset',props.reset),button('next',props.next,'primary'))}`,
@@ -198,6 +202,7 @@ function showStage(stage) {
   const mask=maskFor(state.card,true)
   const coverage=createCoverage(mask,stage,state.progress[stage])
   const ctx=board.getContext('2d')
+  const inked = stage==='press' ? createCoverage(mask,'ink',state.progress.ink) : null
   const grain=makeCanvas()
   const wood=grain.getContext('2d')
   wood.fillStyle='#eab879'
@@ -237,8 +242,10 @@ function showStage(stage) {
   function render() {
     if(stage==='press') {
       ctx.drawImage(paper,0,0)
-      ctx.fillStyle='#9b734126'
-      for(const [x,y] of coverage.marks()) ctx.fillRect(x,y,13.5,13.5)
+      ctx.save()
+      ctx.globalAlpha = .4 * papers[state.paper].opacity
+      ctx.drawImage(rubbedImpression(mask,state.ink,inked,coverage),0,0)
+      ctx.restore()
     } else {
       drawWood()
       if(stage==='ink') ctx.drawImage(tintedMask(mask,inks[state.ink].color,coverage),0,0)

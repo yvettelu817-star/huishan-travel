@@ -62,7 +62,7 @@ function closeCamera() {
 function screen(phase,title,markup,back=cover) {
   closeCamera()
   root.dataset.phase = phase
-  root.innerHTML = `<header><button type="button" id="back" aria-label="返回">${img('controls/back')}</button><h1 tabindex="-1">${phase==='cover' ? img('controls/cover-title',title) : phase==='collect' ? img('controls/pickup-title',title) : ['carve','materials','ink','press'].includes(phase) ? img('controls/stage-'+phase,title) : title}</h1></header><section class="print-screen">${markup}</section>`
+  root.innerHTML = `<header><button type="button" id="back" aria-label="返回">${img('controls/back')}</button><h1 tabindex="-1">${phase==='cover' ? img('controls/cover-title',title) : phase==='collect' ? img('controls/pickup-title',title) : phase==='result' ? img('controls/result-title',title) : ['carve','materials','ink','press'].includes(phase) ? img('controls/stage-'+phase,title) : title}</h1></header><section class="print-screen">${markup}</section>`
   on('back',back)
   root.querySelector('h1').focus({preventScroll:true})
 }
@@ -308,10 +308,21 @@ function materials() {
 }
 
 function result() {
-  screen('result','揭纸成画',`<div class="print-result">${img('mascot/xiaobu_jump','小布')}<canvas id="work" width="640" height="640" aria-label="完成版画"></canvas></div>
-    <h2 id="work-title"></h2><p>${papers[state.paper].label} · ${inks[state.ink].label}</p><p id="result-status" role="status"></p>
-    ${actions(button('another','再做一张'),button('save','收藏版画','primary'))}`,cover)
-  byId('work-title').textContent=state.card.title
+  screen('result','揭纸成画',`<p class="result-message">${img('controls/result-message','你的徽州印记完成啦！')}</p>
+    ${img('mascot/result-celebration','小布开心跃起','result-mascot')}
+    <figure class="print-result">
+      <canvas id="work" width="640" height="640" aria-label="完成版画"></canvas>
+      ${img('props/result-clip','','result-clip result-clip-left')}
+      ${img('props/result-clip','','result-clip result-clip-right')}
+    </figure>
+    <section class="result-plaque" aria-label="作品信息">
+      <h2 id="work-title"></h2>
+      <p>${inks[state.ink].label} · ${papers[state.paper].label}</p>
+      <p class="result-complete"><span aria-hidden="true">✓</span> 制作完成</p>
+    </section>
+    <div class="result-actions">${button('save','收藏版画','primary')}${button('another','再做一张')}</div>
+    <p id="result-status" class="result-status" role="status"></p>`,cover)
+  byId('work-title').textContent=state.card.id==='window' ? '徽州窗棂纹' : state.card.title
   transferPrint(byId('work'),maskFor(state.card,true),state.ink,state.paper,state.progress)
   state.finishedAt ??= new Date().toISOString()
   try { if(unlocked()) writeStop('xixinan',{completed:true}) }

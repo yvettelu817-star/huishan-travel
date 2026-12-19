@@ -1,7 +1,7 @@
 import { readStops, writeStop } from '../journey-data.js'
 import { signature, extractPattern, identify } from './extract.js'
 import { openCamera, stopCamera, capturePhoto, readPhoto } from '../pine-diary/camera.js'
-import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=rubbing-reveal'
+import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=smooth-impression'
 import { readDraft, writeDraft, collection } from './storage.js'
 
 const root = document.querySelector('#workshop')
@@ -185,9 +185,9 @@ function showStage(stage) {
   if (stage==='materials') return materials()
   if (stage==='result') return result()
   const props={
-    carve:{ hint:'沿浅色区域滑动刻刀，保留深色纹样。', tool:'刻刀', art:'carving_knife', meter:'刻版进度', reset:'重新刻版', next:'选纸选墨', target:'materials', radius:29, threshold:90 },
-    ink:{ hint:'拖动排刷，把印色刷在木版凸起的纹样上。', tool:'排刷', art:'flat_brush', meter:'上色进度', reset:'重新上色', next:'覆纸印制', target:'press', radius:48, threshold:94 },
-    press:{ hint:'滑动棕擦，均匀按压，让印纹逐步显现。', tool:'木柄棕擦', art:'palm_rubbing_tool', meter:'印制进度', reset:'重新印制', next:'揭纸成画', target:'result', radius:52, threshold:94 }
+    carve:{ hint:'沿浅色区域滑动刻刀，保留深色纹样。', tool:'刻刀', art:'carving_knife', meter:'刻版进度', reset:'重新刻版', next:'选纸选墨', target:'materials', threshold:90 },
+    ink:{ hint:'拖动排刷，把印色刷在木版凸起的纹样上。', tool:'排刷', art:'flat_brush', meter:'上色进度', reset:'重新上色', next:'覆纸印制', target:'press', threshold:94 },
+    press:{ hint:'滑动棕擦，均匀按压，让印纹逐步显现。', tool:'木柄棕擦', art:'palm_rubbing_tool', meter:'印制进度', reset:'重新印制', next:'揭纸成画', target:'result', threshold:94 }
   }[stage]
   screen(stage,titles[stage],`<p class="print-hint">${props.hint}</p>
     <div class="work-tools">
@@ -220,22 +220,11 @@ function showStage(stage) {
   const relief=tintedMask(mask,stage==='carve'?'#925a32':'#fbe7b5')
   const reliefShadow=tintedMask(mask,'#a3683c')
   const cuts = stage === 'ink' ? createCoverage(mask,'carve',state.progress.carve) : coverage
+  const guide = cuts.guide && tintedMask(cuts.guide,'#fff1c5')
   function drawWood() {
     ctx.drawImage(grain,0,0)
-    if (stage==='carve') {
-      ctx.fillStyle='#fff1c5'
-      for(const [x,y] of cuts.targetPositions) ctx.fillRect(x,y,13.5,13.5)
-    }
-    for(const [x,y] of cuts.marks()) {
-      ctx.fillStyle='#d49457'
-      ctx.fillRect(x,y,13.5,13.5)
-      ctx.strokeStyle='#aa6f3e9c'
-      ctx.lineWidth=1.6
-      ctx.beginPath()
-      ctx.moveTo(x+2,y+10)
-      ctx.lineTo(x+11,y+3)
-      ctx.stroke()
-    }
+    if (stage==='carve') ctx.drawImage(guide,0,0)
+    ctx.drawImage(tintedMask(cuts.guide,'#ba7e4d',cuts),0,0)
     ctx.drawImage(reliefShadow,2,4)
     ctx.drawImage(relief,0,0)
   }
@@ -265,8 +254,8 @@ function showStage(stage) {
     const point=[(event.clientX-rect.left)*640/rect.width,(event.clientY-rect.top)*640/rect.height]
     const from=previous??point
     if(Math.hypot(point[0]-from[0],point[1]-from[1])<.5) return
-    const samples=Math.max(1,Math.ceil(Math.hypot(point[0]-from[0],point[1]-from[1])/10))
-    for(let i=1;i<=samples;i++) coverage.mark(from.map((n,j)=>n+(point[j]-n)*i/samples),props.radius)
+    const samples=Math.max(1,Math.ceil(Math.hypot(point[0]-from[0],point[1]-from[1])/3))
+    for(let i=1;i<=samples;i++) coverage.mark(from.map((n,j)=>n+(point[j]-n)*i/samples))
     previous=point
     const tool=byId('tool')
     tool.hidden=false

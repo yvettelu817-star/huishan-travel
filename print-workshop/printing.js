@@ -71,10 +71,11 @@ export function tintedMask(mask,color,coverage) {
   const layer = makeCanvas()
   const ctx = layer.getContext('2d')
   ctx.fillStyle = color
+  ctx.fillRect(0,0,size,size)
   if (coverage) {
-    const boxes = coverage.marks()
-    for (const [x,y] of boxes) ctx.fillRect(x,y,step+.15,step+.15)
-  } else ctx.fillRect(0,0,size,size)
+    ctx.globalCompositeOperation = 'destination-in'
+    ctx.drawImage(coverage.surface,0,0)
+  }
   ctx.globalCompositeOperation = 'destination-in'
   ctx.drawImage(mask,0,0)
   return layer
@@ -90,13 +91,9 @@ export function stamp(canvas, mask, inkId, paperId) {
 
 export function rubbedImpression(mask, inkId, inked, rubbed) {
   const impression = tintedMask(mask,inks[inkId].color,inked)
-  const pressLayer = makeCanvas()
-  const pressContext = pressLayer.getContext('2d')
-  pressContext.fillStyle = '#fff'
-  for (const [x,y] of rubbed.marks()) pressContext.fillRect(x,y,step+.15,step+.15)
   const layer = impression.getContext('2d')
   layer.globalCompositeOperation = 'destination-in'
-  layer.drawImage(pressLayer,0,0)
+  layer.drawImage(rubbed.surface,0,0)
   return impression
 }
 
@@ -114,43 +111,88 @@ export function transferPrint(canvas, mask, inkId, paperId, progress) {
   ctx.restore()
 }
 
-export function createCoverage(mask, phase, initial = []) {
-  const data = mask.getContext('2d').getImageData(0,0,size,size).data
+const tools = {
+  carve: {radius:29},
+  ink: {radius:48},
+  press: {radius:52, height:34.32, corner:12}
+}
+
+function carveGuide(mask) {
+  const guide = makeCanvas()
+  const ctx = guide.getContext('2d')
+  for (let offset=0; offset<32; offset++) {
+    const angle=offset*Math.PI/16
+    ctx.drawImage(mask,Math.cos(angle)*16,Math.sin(angle)*16)
+  }
+  ctx.globalCompositeOperation = 'destination-out'
+  ctx.drawImage(mask,0,0)
+  return guide
+}
+
+export function createCoverage(mask, phase, initial) {
+  const guide = phase==='carve' ? carveGuide(mask) : null
+  const data = (guide ?? mask).getContext('2d').getImageData(0,0,size,size).data
+  const alphaAt = (x,y) => x>=0 && x<size && y>=0 && y<size ? data[(y*size+x)*4+3] : 0
   const targets = new Set()
   for (let y=0;y<cells;y++) for (let x=0;x<cells;x++) {
-    const px=Math.floor((x+.5)*step), py=Math.floor((y+.5)*step)
-    const onMotif=data[(py*size+px)*4+3]>96
-    const key=y*cells+x
-    if (phase==='carve') {
-      // Count only recessed areas adjacent to the raised ink-bearing lines.
-      if (onMotif) continue
-      const neighbors=[[px+16,py],[px-16,py],[px,py+16],[px,py-16]]
-      if (neighbors.some(([xx,yy])=>xx>=0 && xx<size && yy>=0 && yy<size && data[(yy*size+xx)*4+3]>96)) targets.add(key)
-    } else if (phase==='ink' ? onMotif : true) targets.add(key)
+    if (phase==='press' || alphaAt(Math.floor((x+.5)*step),Math.floor((y+.5)*step))>96) targets.add(y*cells+x)
   }
-  const visited = new Set(initial.filter(key=>targets.has(key)))
-  const position = key => [(key%cells)*step,Math.floor(key/cells)*step]
-  const targetPositions = [...targets].map(position)
+
+  const legacy = Array.isArray(initial) ? initial : initial?.legacy ?? []
+  const points = [...(initial?.points ?? [])]
+  const visited = new Set((Array.isArray(initial) ? initial : initial?.cells ?? []).filter(key=>targets.has(key)))
+  const surface = makeCanvas()
+  const ctx = surface.getContext('2d')
+  const {radius, height=radius, corner} = tools[phase]
+
+  function dab(x,y) {
+    ctx.beginPath()
+    if (corner) ctx.roundRect(x-radius,y-height,2*radius,2*height,corner)
+    else ctx.arc(x,y,radius,0,2*Math.PI)
+    ctx.fill()
+  }
+
+  if (legacy.length) {
+    // Preserve the extent of earlier drafts while softening their old cell boundaries.
+    const layer = makeCanvas()
+    const old = layer.getContext('2d')
+    for (const key of legacy) {
+      if (key>=0 && key<cells*cells) old.fillRect((key%cells)*step,Math.floor(key/cells)*step,step+.2,step+.2)
+    }
+    ctx.filter = 'blur(4px)'
+    ctx.drawImage(layer,0,0)
+    ctx.filter = 'none'
+  }
+  for (let i=0;i<points.length;i+=2) dab(points[i]/2,points[i+1]/2)
+
+  function contains(dx,dy) {
+    if (!corner) return dx*dx+dy*dy<=radius*radius
+    const x=Math.max(0,Math.abs(dx)-radius+corner)
+    const y=Math.max(0,Math.abs(dy)-height+corner)
+    return x*x+y*y<=corner*corner
+  }
+
   return {
+    guide, surface,
     get percent() { return Math.floor(100*visited.size/Math.max(1,targets.size)) },
-    get values() { return [...visited] },
-    clear() { visited.clear() },
-    targetPositions,
-    marks() { return [...visited].map(position) },
-    mark(point,radius) {
-      const [px,py]=point
-      if (phase==='carve') {
-        const x=Math.floor(px/step), y=Math.floor(py/step)
-        if (x<0 || x>=cells || y<0 || y>=cells || !targets.has(y*cells+x)) return
-      }
-      const height=phase==='press' ? radius*.66 : radius
-      const r2=radius*radius
-      for (let y=Math.max(0,Math.floor((py-height)/step));y<Math.min(cells,(py+height)/step);y++) {
-        for (let x=Math.max(0,Math.floor((px-radius)/step));x<Math.min(cells,(px+radius)/step);x++) {
+    get values() { return {cells:[...visited], points, legacy} },
+    clear() {
+      visited.clear()
+      points.length=0
+      legacy.length=0
+      ctx.clearRect(0,0,size,size)
+    },
+    mark([x,y]) {
+      if (x<0 || x>=size || y<0 || y>=size) return
+      if (guide && alphaAt(Math.floor(x),Math.floor(y))<=96) return
+      const px=Math.floor(x*2), py=Math.floor(y*2)
+      if (points.at(-2)===px && points.at(-1)===py) return
+      points.push(px,py)
+      dab(px/2,py/2)
+      for (let y=Math.max(0,Math.floor((py/2-height)/step));y<Math.min(cells,(py/2+height)/step);y++) {
+        for (let x=Math.max(0,Math.floor((px/2-radius)/step));x<Math.min(cells,(px/2+radius)/step);x++) {
           const key=y*cells+x
-          if (!targets.has(key)) continue
-          const dx=(x+.5)*step-px, dy=(y+.5)*step-py
-          if (phase==='press' ? Math.abs(dx)<=radius && Math.abs(dy)<=height : dx*dx+dy*dy<=r2) visited.add(key)
+          if (targets.has(key) && contains((x+.5)*step-px/2,(y+.5)*step-py/2)) visited.add(key)
         }
       }
     }

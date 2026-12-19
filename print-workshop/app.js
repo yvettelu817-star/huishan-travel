@@ -2,7 +2,7 @@ import { readStops, writeStop } from '../journey-data.js'
 import { signature, extractPattern, identify } from './extract.js'
 import { openCamera, stopCamera, capturePhoto, readPhoto } from '../pine-diary/camera.js'
 import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=smooth-impression'
-import { readDraft, writeDraft, collection } from './storage.js'
+import { collection } from './storage.js?v=new-round'
 
 const root = document.querySelector('#workshop')
 const viewport = window.visualViewport
@@ -44,10 +44,9 @@ function loadArt(name) {
 const maskFor = (card,mirrored=false) => patternMask(card.paths,mirrored,
   card.photoDerived ? undefined : artwork.get(card.id))
 const exit = () => location.assign('./#route')
-const stages = ['carve','materials','ink','press','result']
 const titles = { carve:'循线刻版', materials:'选纸选墨', ink:'刷色上版', press:'覆纸印制', result:'揭纸成画' }
 const unlocked = () => Boolean(readStops().xixinan?.time)
-let cards, references, state = readDraft(), stream, generation = 0
+let cards, references, state = null, stream, generation = 0
 let facing = 'environment'
 
 async function loadCards() {
@@ -68,14 +67,12 @@ function screen(phase,title,markup,back=cover) {
   root.querySelector('h1').focus({preventScroll:true})
 }
 function cover() {
+  state = null
   screen('cover','徽州拾纹',`<p class="print-cover-subtitle">寻一方徽州纹样，印一张旅途记忆</p>
     <div class="print-cover-actions">${button('start',unlocked() ? '开始拾纹' : '西溪南打卡后解锁','primary')}
     ${actions(button('catalog',img('controls/cover-catalog')+'纹样图鉴'),button('gallery',img('controls/cover-gallery')+'我的版画'))}</div>`,exit)
   byId('start').disabled = !unlocked()
-  on('start',()=>{
-    if (state && stages.includes(state.stage)) return showStage(state.stage)
-    collect()
-  })
+  on('start',collect)
   on('catalog',catalog)
   on('gallery',gallery)
 }
@@ -174,14 +171,11 @@ function confirmPhoto(photo,paths,match) {
   on('accept',()=>start({id:match?.id??'photo',title:match?.title??'实景拾纹',paths,photoDerived:true},'photo'))
 }
 function start(card,source) {
-  state={ id:crypto.randomUUID(), card, source, stage:'carve', ink:'red', paper:'xuan', progress:{} }
-  writeDraft(state)
+  state={ id:crypto.randomUUID(), card, source, ink:'red', paper:'xuan', progress:{} }
   showStage('carve')
 }
 function showStage(stage) {
   if (!unlocked() || !state) return cover()
-  state.stage=stage
-  writeDraft(state)
   if (stage==='materials') return materials()
   if (stage==='result') return result()
   const props={
@@ -198,6 +192,7 @@ function showStage(stage) {
     <label class="print-meter">${props.meter} <output id="percent"></output><progress id="progress" max="100" value="0"></progress></label>
     ${actions(button('reset',props.reset),button('next',props.next,'primary'))}`,
     stage==='carve' ? collect : ()=>showStage(stage==='ink'?'materials':'ink'))
+  const round=state
   const board=byId('board')
   const mask=maskFor(state.card,true)
   const coverage=createCoverage(mask,stage,state.progress[stage])
@@ -244,9 +239,8 @@ function showStage(stage) {
     byId('progress').value=percentage
     byId('next').disabled=percentage<props.threshold
   }
-  function persist() {
-    state.progress[stage]=coverage.values
-    writeDraft(state)
+  function recordProgress() {
+    round.progress[stage]=coverage.values
   }
   let pointer, previous
   function move(event) {
@@ -279,19 +273,19 @@ function showStage(stage) {
   for(const type of ['pointerup','pointercancel','lostpointercapture']) board.addEventListener(type,event=>{
     if(event.pointerId!==pointer) return
     pointer=previous=undefined
-    byId('tool').hidden=true
-    persist()
+    if (board.isConnected) byId('tool').hidden=true
+    recordProgress()
   })
-  on('reset',()=>{ coverage.clear();persist();render() })
+  on('reset',()=>{ coverage.clear();recordProgress();render() })
   on('next',()=>{
     if(coverage.percent<props.threshold)return
-    persist()
+    recordProgress()
     if(stage!=='press')return showStage(props.target)
     byId('next').disabled=true
     byId('reset').disabled=true
     byId('back').disabled=true
     board.classList.add('peel')
-    setTimeout(()=>showStage('result'),matchMedia('(prefers-reduced-motion: reduce)').matches?0:520)
+    setTimeout(()=>{ if(state===round && board.isConnected) showStage('result') },matchMedia('(prefers-reduced-motion: reduce)').matches?0:520)
   })
   render()
 }
@@ -307,7 +301,6 @@ function materials() {
     state[input.name]=input.value
     if(input.name==='ink') delete state.progress.ink
     delete state.progress.press
-    writeDraft(state)
     preview()
   }))
   on('begin-ink',()=>showStage('ink'))
@@ -321,16 +314,16 @@ function result() {
   byId('work-title').textContent=state.card.title
   transferPrint(byId('work'),maskFor(state.card,true),state.ink,state.paper,state.progress)
   state.finishedAt ??= new Date().toISOString()
-  writeDraft(state)
   try { if(unlocked()) writeStop('xixinan',{completed:true}) }
   catch { byId('result-status').textContent='旅程完成记录暂未同步。' }
-  on('another',()=>{ state=null;writeDraft(null);collect() })
+  on('another',()=>{ state=null;collect() })
   on('save',async ()=>{
     const save=byId('save')
     save.disabled=true
     try {
       const {id,card,ink,paper,source,finishedAt}=state
-      await collection('readwrite',store=>store.put({id,title:card.title,patternId:card.id,ink,paper,source,finishedAt,image:byId('work').toDataURL('image/webp',.9)}))
+      const image=byId('work').toDataURL('image/webp',.9)
+      await collection('readwrite',store=>store.put({id,title:card.title,patternId:card.id,ink,paper,source,finishedAt,image}))
       if(save.isConnected) save.textContent='已收藏'
     } catch {
       if(save.isConnected) {
@@ -388,8 +381,15 @@ function detail(work) {
   ].join(' · ')
 }
 
+function openEntry() {
+  state = null
+  const requested=new URLSearchParams(location.search).get('view')
+  if(requested==='catalog') catalog()
+  else if(requested==='gallery') void gallery()
+  else cover()
+}
+
 window.addEventListener('pagehide',closeCamera)
-window.addEventListener('pageshow',event=>{ if(event.persisted && root.dataset.phase==='camera')camera() })
 try {
   cards=await loadCards()
   await Promise.all([
@@ -398,10 +398,8 @@ try {
   ])
   references=cards.map(card=>({ id:card.id, mask:signature(tintedMask(maskFor(card),'#222')) }))
     .filter(item=>item.mask)
-  const requested=new URLSearchParams(location.search).get('view')
-  if(requested==='catalog') catalog()
-  else if(requested==='gallery') void gallery()
-  else cover()
+  openEntry()
+  window.addEventListener('pageshow',event=>{ if(event.persisted) openEntry() })
 } catch {
   screen('error','徽州拾纹',button('reload','重新加载','primary'),exit)
   on('reload',()=>location.reload())

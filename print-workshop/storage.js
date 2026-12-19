@@ -1,16 +1,3 @@
-export function readDraft() {
-  try { return JSON.parse(localStorage.getItem('huishan-print-draft') ?? 'null') }
-  catch { return null }
-}
-
-export function writeDraft(value) {
-  try {
-    if (value) localStorage.setItem('huishan-print-draft',JSON.stringify(value))
-    else localStorage.removeItem('huishan-print-draft')
-  } catch { return false }
-  return true
-}
-
 export async function collection(mode, action) {
   const database = await new Promise((resolve,reject)=>{
     const request = indexedDB.open('huishan-print-works',1)

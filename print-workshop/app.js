@@ -5,6 +5,25 @@ import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferP
 import { readDraft, writeDraft, collection } from './storage.js'
 
 const root = document.querySelector('#workshop')
+const viewport = window.visualViewport
+const standalone = matchMedia('(display-mode: standalone)')
+function fitStage() {
+  const visible = Math.min(innerHeight, viewport?.height ?? innerHeight)
+  const full = window.screen.height
+  const gap = full - visible
+  const installed = standalone.matches || navigator.standalone === true
+  const useScreen = installed && full > window.screen.width &&
+    Math.abs(window.screen.width - innerWidth) <= 2 &&
+    (viewport?.scale ?? 1) === 1 && gap >= 0 && gap <= 100
+  document.documentElement.style.setProperty('--workshop-height', useScreen ? full + 'px' : '100dvh')
+  document.documentElement.style.setProperty('--workshop-extra', useScreen ? gap + 'px' : '0px')
+}
+window.addEventListener('resize',fitStage)
+window.addEventListener('pageshow',fitStage)
+viewport?.addEventListener('resize',fitStage)
+standalone.addEventListener('change',fitStage)
+fitStage()
+
 const byId = id => document.getElementById(id)
 const button = (id,label,kind='secondary') => `<button type="button" id="${id}" class="${kind}">${label}</button>`
 const on = (id,fn) => byId(id).addEventListener('click',fn)
@@ -49,7 +68,17 @@ function screen(phase,title,markup,back=cover) {
   root.querySelector('h1').focus({preventScroll:true})
 }
 function cover() {
-  screen('cover','徽州拾纹',`<div class="print-cover-hero">${img('mascot/xiaobu_idle','小布')}</div>
+  screen('cover','徽州拾纹',`<p class="print-cover-subtitle">寻一方徽州纹样，印一张旅途记忆</p>
+    <div class="print-cover-hero">
+      ${img('mascot/xiaobu_holding_print','小布','cover-mascot')}
+      ${img('props/woodblock_example','','cover-block')}
+      ${img('props/carving_knife','','cover-knife')}
+      ${img('props/ink_vermilion','','cover-ink cover-ink-red')}
+      ${img('props/ink_blue','','cover-ink cover-ink-blue')}
+      ${img('props/paper_stack_xuan','','cover-paper')}
+      ${Object.entries({meander:'blue',diamond_flower:'green',double_fish:'red'}).map(([pattern,tone])=>
+        `<span class="cover-sample cover-sample-${tone}" aria-hidden="true"><i style="--sample:url('${asset('patterns/'+pattern)}')"></i></span>`).join('')}
+    </div>
     <div class="print-cover-actions">${button('start',unlocked() ? '开始拾纹' : '西溪南打卡后解锁','primary')}
     ${actions(button('catalog','纹样图鉴'),button('gallery','我的版画'))}</div>`,exit)
   byId('start').disabled = !unlocked()

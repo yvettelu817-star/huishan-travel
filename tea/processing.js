@@ -14,7 +14,7 @@ function timeStep(from, to) {
   return (to - from) / 1000
 }
 
-export function createFixation(now) {
+export function createFixation(now, { manual = false } = {}) {
   let time = now
   let temperature = 175
   let startedAt
@@ -35,7 +35,7 @@ export function createFixation(now) {
 
   function read(t) {
     const age = startedAt === undefined ? 0 : timeStep(startedAt, t)
-    const target = 260 + 26 * Math.sin(timeStep(now, t) / 2.35 - Math.PI / 2)
+    const target = manual ? 260 : 260 + 26 * Math.sin(timeStep(now, t) / 2.35 - Math.PI / 2)
     const progress = clamp(exposure)
     return {
       temperature: Math.round(temperature),
@@ -57,7 +57,7 @@ export function createFixation(now) {
       const next = Math.min(requestedEnd, time + 100)
       const dt = timeStep(time, next)
       const target = read(next).target
-      temperature = lerp(temperature, target, 1 - Math.exp(-dt / 2.55))
+      if (!manual || startedAt !== undefined) temperature = lerp(temperature, target, 1 - Math.exp(-dt / 2.55))
       if (startedAt !== undefined) {
         const mixed = next <= mixedUntil
         exposure += dt * clamp((temperature - 160) / 108, 1.45) / fixationSeconds
@@ -70,6 +70,11 @@ export function createFixation(now) {
   }
   return {
     advance,
+    setTemperature(value, t) {
+      advance(t)
+      if (manual && startedAt === undefined && Number.isFinite(value)) temperature = 160 + clamp(value - 160, 140)
+      return read(time)
+    },
     load(t) {
       const before = advance(t)
       if (startedAt !== undefined || !before.canLoad) return false
@@ -170,7 +175,41 @@ export function createRolling(radius) {
   }
 }
 
-export function createRoasting(now) {
+export function createFreeRolling(distanceTarget) {
+  if (!Number.isFinite(distanceTarget) || distanceTarget <= 0) throw new RangeError('Positive rolling distance required')
+  let previous
+  let distance = 0
+  let controlled = 0
+  function read() {
+    const progress = clamp(distance / distanceTarget)
+    return {
+      progress,
+      phase: progress < .33 ? 'loose' : progress < .8 ? 'curled' : 'formed',
+      quality: score(progress * (.72 + .28 * (distance ? controlled / distance : 0)))
+    }
+  }
+  return {
+    read,
+    release() { previous = undefined },
+    move(x,y,t) {
+      if (![x,y,t].every(Number.isFinite)) return read()
+      if (previous && distance < distanceTarget) {
+        const elapsed = timeStep(previous.t,t)
+        const delta = Math.hypot(x - previous.x, y - previous.y)
+        if (elapsed > 0 && elapsed < .5 && delta > 0) {
+          const speed = delta / elapsed
+          const travelled = Math.min(delta, distanceTarget - distance)
+          distance += travelled
+          controlled += travelled * clamp(1 - Math.abs(180 - speed) / 700)
+        }
+      }
+      previous = {x,y,t}
+      return read()
+    }
+  }
+}
+
+export function createRoasting(now, { automatic = false } = {}) {
   let time = now
   let temperature = 42
   let fire = .4
@@ -189,7 +228,8 @@ export function createRoasting(now) {
     while (timeStep(time, end)) {
       const next = Math.min(end, time + 100)
       const dt = timeStep(time, next)
-      temperature = lerp(temperature, 39 + fire * 94, 1 - Math.exp(-dt / 4))
+      const target = automatic ? 76 + 8 * Math.sin(timeStep(now, next) / 8) : 39 + fire * 94
+      temperature = lerp(temperature, target, 1 - Math.exp(-dt / 4))
       const turnover = clamp(1 - Math.max(0, timeStep(lastTurned, next) - 4) / 11)
       dryness += dt * clamp((temperature - 43) / 43, 1.65) * (.55 + .45 * turnover) / 24
       if (canBuildAroma(turnover)) aroma += dt * turnover / 17
@@ -198,8 +238,8 @@ export function createRoasting(now) {
     }
     return {
       temperature: Math.round(temperature),
-      heat: fire > (roastingRange.max - 39) / 94 || temperature > roastingRange.max ? 'high'
-        : fire < (roastingRange.min - 39) / 94 ? 'low' : temperature < roastingRange.min ? 'warming' : 'ideal',
+      heat: (!automatic && fire > (roastingRange.max - 39) / 94) || temperature > roastingRange.max ? 'high'
+        : !automatic && fire < (roastingRange.min - 39) / 94 ? 'low' : temperature < roastingRange.min ? 'warming' : 'ideal',
       needsTurn: timeStep(lastTurned, time) >= 5,
       aromaRising: time < now + roastedSeconds * 1000 && aroma < 1
         && canBuildAroma(clamp(1 - Math.max(0, timeStep(lastTurned, time) - 4) / 11)),
@@ -212,7 +252,7 @@ export function createRoasting(now) {
     advance,
     setFire(level, t) {
       const state = advance(t)
-      if (state.progress < 1 && Number.isFinite(level)) fire = clamp(level)
+      if (!automatic && state.progress < 1 && Number.isFinite(level)) fire = clamp(level)
       return state
     },
     turn(t) {

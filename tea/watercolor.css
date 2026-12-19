@@ -1,0 +1,129 @@
+/* Coordinates are relative to the illustrated 402 × 874 play area. */
+body .tea-app { position:relative; container-type:size; width:min(100%,440px); }
+body:is([data-screen="fixation"],[data-screen="rolling"],[data-screen="roasting"],[data-screen="result"],[data-screen="guide"],[data-screen="bags"]) .tea-app {
+  background:#fff1d3 url('./art/backgrounds/workshop.webp') center / 100% 100% no-repeat;
+}
+body[data-screen="home"] .tea-app { background:#eef3d6 url('./art/backgrounds/cover.webp') center / 100% 100% no-repeat; }
+body:is([data-screen="home"],[data-screen="capture"],[data-screen="fixation"],[data-screen="rolling"],[data-screen="roasting"],[data-screen="result"]) .tea-header {
+  position:absolute; inset:0 0 auto; height:13%; padding:0; margin:0; z-index:3; display:block; pointer-events:none; min-height:0;
+}
+body .tea-app #tea-back { pointer-events:auto; position:absolute; left:3%; top:max(2.1cqh,var(--safe-top)); bottom:auto; width:40px; height:40px; min-height:0; background:#fff8dd; color:#526e36; }
+body:is([data-screen="guide"],[data-screen="bags"]) #tea-back { top:auto; bottom:4px; }
+body:is([data-screen="home"],[data-screen="capture"],[data-screen="fixation"],[data-screen="rolling"],[data-screen="roasting"],[data-screen="result"]) .tea-header h1 {
+  position:absolute; inset:max(4.6cqh,calc(var(--safe-top) + 9px)) 17% auto;
+  width:auto; height:auto; clip-path:none; overflow:visible; z-index:0; text-align:center; color:#3d752b;
+  font-family:"Kaiti SC",KaiTi,serif; font-size:min(8cqw,4cqh);
+}
+.tea-header h1 img { display:block; width:100%; height:auto; max-height:10cqh; object-fit:contain; }
+body[data-screen="home"] .tea-header h1 { inset:10% 21% auto; top:10cqh; }
+body[data-screen="home"] .tea-header h1 img { max-height:17cqh; }
+body:is([data-screen="home"],[data-screen="capture"],[data-screen="fixation"],[data-screen="rolling"],[data-screen="roasting"],[data-screen="result"]) #tea-view {
+  position:absolute; inset:0; padding:0; display:block; overflow:hidden;
+}
+body .tea-app .tea-button { background:linear-gradient(#a2db36 0%,#77b929 46%,#409228 92%); border:2px solid #f6f4bd; box-shadow:0 3px 0 #387823,0 5px 10px #65733d40; font-weight:800; color:#fffdf1; }
+body[data-screen="home"] .tea-home-start { position:absolute; inset:73% 12% auto; margin:0; transform:none; width:auto; height:auto; }
+body[data-screen="home"] .tea-home-start .tea-button { width:100%; min-height:7.7cqh; height:auto; font-size:min(8cqw,4.1cqh); text-shadow:0 1px 2px #447731; }
+body[data-screen="home"] .tea-home-tools { position:absolute; inset:84% 8% auto; margin:0; transform:none; }
+body[data-screen="home"] .tea-home-tools .tea-button { flex:1; background:linear-gradient(#fffbe8,#fae7af); color:#38612c; box-shadow:0 3px #c5a56b; padding:5px 9px; font-size:min(4.7cqw,2.6cqh); }
+.tea-home-tools span { font-size:1.15em; margin-right:.12em; }
+body:is([data-screen="fixation"],[data-screen="rolling"],[data-screen="roasting"]) .tea-stage-hint {
+  position:absolute; inset:12.1% 5% auto; min-height:4.4%; display:grid; place-items:center; padding:.35em;
+  text-align:center; border:2px solid #fffae1; border-radius:2em; background:#fff9db; color:#4c7830; box-shadow:0 2px 4px #aa90534d;
+  font-size:min(4.05cqw,2.15cqh); font-weight:800;
+}
+body:is([data-screen="fixation"],[data-screen="rolling"],[data-screen="roasting"]) #tea-tool {
+  position:absolute; inset:31.5% 13% auto; height:25.5%; max-height:none; min-height:0; width:auto; margin:0; padding:0; border:0; background:none; box-shadow:none; display:block;
+}
+#tea-tool > img:first-child { display:block; width:100%; height:100%; object-fit:contain; }
+body:is([data-screen="fixation"],[data-screen="rolling"],[data-screen="roasting"]) #tea-tool #tea-leaves {
+  position:absolute; z-index:1; margin:0; left:23%; width:54%; height:38%; top:7%; object-fit:contain; pointer-events:none;
+}
+body[data-screen="rolling"] #tea-tool { inset:35% 7% auto; height:25%; }
+body[data-screen="rolling"] #tea-tool #tea-leaves { top:28%; left:20%; width:60%; }
+body[data-screen="roasting"] #tea-tool { inset:34% 11% auto; height:27%; }
+body[data-screen="roasting"] #tea-tool #tea-leaves { top:9%; }
+.tea-basket-temperature { position:absolute; bottom:99%; right:0; white-space:nowrap; padding:.25em .65em; border-radius:2em; color:#ab5420; background:#fff9e3; font-weight:800; font-size:min(3.7cqw,1.9cqh); }
+.tea-swipe-arrow { z-index:2; position:absolute; left:38%; top:19%; color:#fffde9; opacity:.75; font:bold min(12cqw,5.8cqh)/1 system-ui; text-shadow:0 1px 5px #537232; pointer-events:none; }
+.tea-swipe-arrow.is-beat { opacity:1; scale:1.16; }
+.tea-pour { position:absolute; inset:0; z-index:2; pointer-events:none; }
+.tea-pour-leaf { position:absolute; left:calc(28% + var(--i)*7%); top:23%; width:12%; animation:tea-drop .38s calc(var(--i)*.016s) both; }
+@keyframes tea-drop { from { transform:translate(-18px,-125px) rotate(-85deg);opacity:.25; } to { transform:translate(0,0) rotate(15deg);opacity:1; } }
+.tea-stage-panel,.tea-score-card {
+  position:absolute; inset:57.5% 5% auto; background:linear-gradient(#fffbed,#fff2ce); border:2px solid #fffae8; border-radius:min(5cqw,22px);
+  color:#537f32; text-align:center; padding:1cqh 3.2%; box-shadow:0 4px 0 #d9ad64a0,0 5px 10px #977e5533;
+}
+body[data-screen="rolling"] .tea-stage-panel { top:61%; }
+body[data-screen="roasting"] .tea-stage-panel { top:63%; }
+.tea-pan-temperature { display:flex; align-items:center; justify-content:space-between; padding:0 5%; font-size:min(4.9cqw,2.4cqh); }
+.tea-pan-temperature output,.tea-score-card > strong { color:#d9751b; font-weight:900; font-size:min(9cqw,4.8cqh); }
+.tea-heat-slider { gap:.15em; padding:.15em 2% .3em; }
+.tea-heat-slider small { text-align:right; font-size:min(3.1cqw,1.55cqh); }
+.tea-heat-slider input { margin:0; height:2.4cqh; background:linear-gradient(90deg,#f5d597 0 50%,#9ed745 50% 83.3%,#f5d597 83.3%); border-radius:2em; appearance:none; }
+.tea-heat-slider input::-webkit-slider-thumb { appearance:none; width:25px; height:25px; background:#fff9e1; border:3px solid #86b935; border-radius:50%; }
+.tea-heat-slider span { display:flex; justify-content:space-between; font-size:min(3.2cqw,1.55cqh); }
+.tea-fresh-basket { position:absolute; inset:75.5% 14% auto; height:10%; display:grid; grid-template-columns:44% 1fr; align-items:center; }
+.tea-fresh-basket img:first-child { grid-area:1/1; width:100%; height:100%; object-fit:contain; }
+.tea-fresh-basket img:nth-child(2) { grid-area:1/1; width:85%; max-height:78%; object-fit:contain; justify-self:center; }
+.tea-fresh-basket strong { grid-area:1/2; font-size:min(4.4cqw,2.3cqh); color:#568339; text-align:center; padding:6px; border-radius:22px; background:#fff9db; }
+body .tea-app .tea-stage-panel .tea-meter-group { display:block; background:none; border:0; padding:0; margin:0; box-shadow:none; }
+body .tea-app .tea-stage-panel .tea-meter-group label { display:grid; grid-template-columns:1fr auto; align-items:center; text-align:left; gap:.1em; font-weight:850; font-size:min(5cqw,2.6cqh); }
+.tea-stage-panel .tea-meter-group label span { grid-area:1/2; color:#d9751b; font-size:1.55em; }
+.tea-stage-panel .tea-meter-group label progress { grid-area:2/1/2/3; width:100%; height:1.9cqh; background:#f6dc9b; border:0; border-radius:1em; appearance:none; }
+.tea-stage-panel progress::-webkit-progress-bar { background:#f6dc9b; border-radius:1em; }
+.tea-stage-panel progress::-webkit-progress-value { background:linear-gradient(#a9d932,#65b422); border-radius:1em; }
+.tea-stage-panel #tea-readout { color:#64913b; margin-top:.25em; font-size:min(3.65cqw,2cqh); }
+.tea-stage-panel #tea-readout:empty { display:none; }
+body[data-phase="stir"] .tea-stage-panel #tea-meters { margin-top:.35em; }
+.tea-leaf-comparison { height:5.6cqh; display:flex; align-items:center; justify-content:center; gap:5%; }
+.tea-leaf-comparison img { width:34%; max-height:100%; object-fit:contain; }
+body:is([data-screen="fixation"],[data-screen="rolling"],[data-screen="roasting"],[data-screen="result"]) .tea-app .tea-dock {
+  position:absolute; inset:86.7% 17% auto; display:flex; width:auto; height:auto; margin:0; padding:0; border:0; background:none; box-shadow:none;
+}
+body .tea-app .tea-dock .tea-button { flex:1; min-height:0; height:6.2cqh; padding:0; font-size:min(6.15cqw,3.2cqh); }
+body[data-screen="capture"] .tea-app { background:#18341e; }
+body[data-screen="capture"] .tea-header h1 { color:white; font-size:min(6cqw,3cqh); text-shadow:0 1px 9px #18242c; top:max(6cqh,var(--safe-top)); }
+body[data-screen="capture"] #tea-view .tea-camera {
+  position:absolute; inset:0; background:linear-gradient(0deg,#152019b0,transparent 40%),url('./art/demo/tea_shoot_demo.webp') center / cover;
+  width:100%; height:100%; max-height:none; margin:0; border:0; border-radius:0;
+}
+body[data-screen="capture"] #tea-view .tea-camera video { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover; }
+body[data-screen="capture"] .tea-camera .tea-viewfinder { inset:25% 7.7% 35%; pointer-events:none; }
+.tea-camera-hint { border-radius:2em; padding:.35em .9em; background:#fff6db; color:#365733; font-size:min(4cqw,2cqh); }
+body[data-screen="capture"] .tea-capture-status { position:absolute; inset:73.5% 4% auto; color:#fffef3; }
+body[data-screen="capture"] .tea-capture-status #tea-status { width:100%; text-align:center; text-shadow:0 0 3px #122419; }
+body[data-screen="capture"] .tea-capture-actions { position:absolute; inset:86% 9% auto; }
+body[data-screen="capture"] .tea-capture-actions .tea-button { box-shadow:none; background:#1a291b55; color:#fffce8; border:0; font-size:1.7rem; }
+body[data-screen="capture"] .tea-capture-actions [data-action="shot"] { width:min(22cqw,10cqh); height:auto; padding:4px; border:3px solid white; border-radius:50%; }
+body[data-screen="capture"] .tea-camera-icon { width:100%; height:100%; aspect-ratio:1; border-radius:50%; background:#fffdf5; }
+body[data-screen="capture"] .tea-camera-icon::before,body[data-screen="capture"] .tea-camera-icon::after { display:none; }
+body[data-screen="capture"] [data-action="simulate"],body[data-screen="capture"] [data-action="fixture"] { position:absolute; bottom:max(1%,var(--safe-bottom)); left:50%; translate:-50% 0; min-height:0; padding:4px 8px; font-size:12px; }
+.tea-picking-result { width:min(83vw,360px); max-height:82dvh; border:2px solid #fffbe4; border-radius:30px; padding:4%; text-align:center; background:#fff8de; color:#3e713a; }
+.tea-picking-result::backdrop { background:#1422258f; }
+.tea-picking-result h2 { font-size:clamp(22px,6vw,34px); margin:0; }
+.tea-picking-result > img { width:100%; max-height:24dvh; aspect-ratio:1.55; object-fit:cover; }
+.tea-claim-grade { display:flex; justify-content:center; align-items:center; margin:.5em 0; border-radius:14px; background:#eaf0cb; font-weight:800; }
+.tea-claim-grade img { width:27%; height:auto; margin:0 .5em; }
+.tea-picking-result .tea-actions { flex-wrap:nowrap; }
+.tea-picking-result #tea-retake { color:#45663a; background:#f5ebc3; }
+.tea-finished-art { position:absolute; inset:25.5% 8% 42%; }
+.tea-finished-art img { position:absolute; object-fit:contain; }
+.tea-result-package { inset:0 auto 0 7%; width:49%; height:100%; animation:tea-finish-in .36s ease-out; }
+@keyframes tea-finish-in { from { opacity:.4; transform:translateY(10px) scale(.94); } to {opacity:1; transform:none;} }
+.tea-result-cup { right:1%; bottom:-2%; width:55%; height:57%; }
+.tea-result-leaf { bottom:1%; left:48%; width:41%; height:21%; }
+.tea-score-card { top:58.2%; padding:1.05cqh 4%; }
+.tea-score-card h2 { margin:0; font-size:min(6cqw,3.2cqh); }
+.tea-score-card p { font-size:min(3.8cqw,2cqh); }
+.tea-score-card dl { display:flex; justify-content:space-around; gap:4%; margin:.5em 0 0; border-top:1px solid #e5d498; padding-top:.45em; }
+.tea-score-card dl div { display:flex; gap:.3em; font-weight:800; font-size:min(4.4cqw,2.3cqh); }
+.tea-score-card dd { margin:0; color:#6d9a40; }
+body[data-screen="result"] .tea-app .tea-dock { top:80.7%; }
+body[data-screen="result"] #tea-status { position:absolute; inset:88% 8% auto; text-align:center; color:#84402b; }
+@media (prefers-reduced-motion:reduce) { .tea-result-package,.tea-pour-leaf { animation:none; } }
+body:is([data-screen="fixation"],[data-screen="rolling"],[data-screen="roasting"],[data-screen="result"]) .tea-header h1 img { max-height:6.7cqh; }
+body:is([data-screen="fixation"],[data-screen="rolling"],[data-screen="roasting"],[data-screen="result"]) .tea-header h1 {
+  top:max(4.4cqh,calc(env(safe-area-inset-top,0px) + 4px));
+}
+body:is([data-screen="fixation"],[data-screen="rolling"],[data-screen="roasting"]) #tea-view .tea-stage-hint {
+  top:max(12.1%,calc(env(safe-area-inset-top,0px) + 7cqh + 8px));
+}

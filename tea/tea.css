@@ -630,3 +630,14 @@ body[data-screen="bags"] #tea-library { padding:0; margin:0; list-style:none; ga
 }
 .tea-bag-empty img { width:90px; max-height:17cqh; object-fit:contain; }
 body[data-screen="bags"] .tea-library-pages .tea-button { min-height:36px; padding-block:4px; }
+
+/* Control the pan before loading, then use the tool surface for gestures. */
+.tea-heat-slider { display:grid; flex:1 1 100%; gap:.35rem; text-align:center; color:#30593b; font-weight:700; }
+.tea-heat-slider[hidden] { display:none; }
+.tea-heat-slider input { width:100%; accent-color:#62983a; }
+body[data-screen="fixation"] .tea-dock { flex-wrap:wrap; }
+body[data-screen="rolling"] .tea-leaves { translate:var(--roll-x,0) var(--roll-y,0); transition:translate .12s ease-out; }
+body[data-screen="roasting"] .tea-tool { touch-action:none; }
+.tea-picking-result img { display:block; width:min(100%,220px); max-height:32dvh; object-fit:contain; margin:.65rem auto; border-radius:14px; }
+.tea-picking-result select { font:inherit; color:inherit; max-width:100%; }
+.tea-picking-grade { min-height:1.5em; }

@@ -1,12 +1,13 @@
 import { gradeBatch } from './processing.js'
 
 export function createTeaBatchRecord({ id, recognition, fixation, rolling, roasting, finishedAt = Date.now() }) {
-  if (recognition?.mode !== 'live' || !recognition.canSaveReward) return null
+  if (!['live','manual'].includes(recognition?.mode) || !recognition.canSaveReward) return null
   if (typeof id !== 'string' || !id.trim() || !Number.isFinite(finishedAt)) throw new TypeError('Invalid tea run')
   return {
     id,
     finishedAt,
     shape: recognition.shape,
+    recognitionMode: recognition.mode,
     freshLeaves: recognition.freshLeaves,
     ...gradeBatch({ picking: recognition.score, fixation, rolling, roasting })
   }

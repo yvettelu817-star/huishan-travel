@@ -4,6 +4,11 @@ const grades = Object.freeze({
   'bud-two-leaves': { label: '一芽两叶', score: 70, grade: '二级', freshLeaves: 1 }
 })
 
+export function confirmTeaShape(shape) {
+  if (!Object.hasOwn(grades, shape)) throw new RangeError('Unknown tea leaf shape')
+  return { mode:'manual', shape, ...grades[shape], canSaveReward:true }
+}
+
 export function simulateTeaPicking(random = Math.random) {
   const shapes = Object.keys(grades)
   const shape = shapes[Math.floor(random() * shapes.length)]
@@ -29,12 +34,12 @@ export function createTeaCamera(video, mediaDevices = globalThis.navigator?.medi
   }
   return {
     close,
-    async open() {
+    async open(facing = 'environment') {
       close()
       const id = openId
       if (!mediaDevices?.getUserMedia) throw new TeaRecognitionError('camera-unavailable', '当前浏览器无法访问相机。')
       const candidate = await mediaDevices.getUserMedia({
-        audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }
+        audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1280 } }
       })
       if (id !== openId) {
         candidate.getTracks().forEach(track => track.stop())

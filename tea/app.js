@@ -30,7 +30,10 @@ const props = { pan:'props/reference_wok', board:'props/kneading_tray', basket:'
 const leafLayout = [
   [15,25,-25],[36,17,13],[59,24,-18],[81,31,15],
   [20,49,16],[42,40,-21],[62,51,9],[81,59,-16],
-  [32,70,-26],[55,77,17],[71,75,-7],[13,66,26]
+  [32,70,-26],[55,77,17],[71,75,-7],[13,66,26],
+  [27,20,29],[48,26,-32],[70,16,24],[88,43,30],
+  [10,37,-9],[29,57,-38],[53,54,31],[70,36,-33],
+  [23,77,7],[43,66,11],[62,69,-24],[80,77,23]
 ]
 function leafCluster(twisted) {
   return `<div class="tea-leaf-cluster" aria-hidden="true">${leafLayout.map(([x,y,angle],i)=>
@@ -394,7 +397,7 @@ function fixation() {
 function rolling() {
   workPage('rolling','揉捻成形','在茶叶上自由滑动，轻轻揉捻。','board',buttons('完成揉捻','finish','disabled'))
   const surface = view.querySelector('#tea-tool')
-  const pipe = createFreeRolling(Math.max(450, surface.clientWidth * 3.5))
+  const pipe = createFreeRolling(Math.max(675, surface.clientWidth * 5.25))
   const leaf = surface.querySelector('.tea-leaf-cluster')
   const sprouts = [...leaf.querySelectorAll('img')]
   const finish = view.querySelector('[data-action="finish"]')

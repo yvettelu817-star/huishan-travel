@@ -25,7 +25,7 @@ const back = document.querySelector('#tea-back')
 const buttons = (label, action, extra = '') => `<button type="button" class="tea-button" data-action="${action}" ${extra}>${label}</button>`
 const asset = name => '../assets/' + name
 
-const teaArt = (name,alt='',className='') => `<img class="${className}" src="./art/${name}.webp" alt="${alt}">`
+const teaArt = (name,alt='',className='') => `<img class="${className}" src="./art/${name}.webp${name.startsWith("titles/") ? "?v=tea-toss-art" : ""}" alt="${alt}">`
 const props = { pan:'props/reference_wok', board:'props/kneading_tray', basket:'props/roasting_basket' }
 const stageLeaves = { fixation:'fresh', rolling:'fixed', roasting:'rolled' }
 const rollingLeaves = { loose:'fixed', curled:'rolling-reference', formed:'rolled-reference' }

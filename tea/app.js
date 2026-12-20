@@ -1,6 +1,23 @@
-import { confirmTeaShape, createPickingWindow, createTeaCamera, createTeaRecognizer, simulateTeaPicking } from './camera.js?v=tea-watercolor'
-import { createFixation, createFreeRolling, createRoasting, fixationRange, gradeBatch } from './processing.js?v=tea-watercolor'
-import { openTeaRecords, saveTeaBatch } from './records.js?v=tea-watercolor'
+import { confirmTeaShape, createPickingWindow, createTeaCamera, createTeaRecognizer, simulateTeaPicking } from './camera.js?v=tea-timing'
+import { createFixation, createFreeRolling, createRoasting, fixationRange, gradeBatch } from './processing.js?v=tea-timing'
+import { openTeaRecords, saveTeaBatch } from './records.js?v=tea-timing'
+
+const viewport=window.visualViewport
+const standalone=matchMedia('(display-mode: standalone)')
+function fitTeaStage() {
+  const screenHeight=window.screen.height
+  const visible=Math.min(innerHeight,viewport?.height ?? innerHeight)
+  const gap=screenHeight-visible
+  const installed=standalone.matches || navigator.standalone===true
+  const extend=installed && screenHeight>window.screen.width && Math.abs(window.screen.width-innerWidth)<=2
+    && (viewport?.scale ?? 1)===1 && gap>=0 && gap<=100
+  document.documentElement.style.setProperty('--tea-fit-height',extend ? screenHeight+'px' : '100dvh')
+}
+window.addEventListener('resize',fitTeaStage)
+window.addEventListener('pageshow',fitTeaStage)
+viewport?.addEventListener('resize',fitTeaStage)
+standalone.addEventListener('change',fitTeaStage)
+fitTeaStage()
 
 const view = document.querySelector('#tea-view')
 const title = document.querySelector('#tea-title')
@@ -9,7 +26,7 @@ const buttons = (label, action, extra = '') => `<button type="button" class="tea
 const asset = name => '../assets/' + name
 
 const teaArt = (name,alt='',className='') => `<img class="${className}" src="./art/${name}.webp" alt="${alt}">`
-const props = { pan:'props/wok_stove', board:'props/kneading_tray', basket:'props/roasting_basket' }
+const props = { pan:'props/reference_wok', board:'props/kneading_tray', basket:'props/roasting_basket' }
 const stageLeaves = { fixation:'fresh', rolling:'fixed', roasting:'rolled' }
 const rollingLeaves = { loose:'fixed', curled:'loose_leaves', formed:'rolled' }
 const packages = { '特级':'special', '一级':'first', '二级':'second' }
@@ -258,9 +275,9 @@ function tuckLeaves(flip) {
   )
 }
 function fixation() {
-  workPage('fixation','杀青·控温','滑动调节锅温，进入适宜区间后投茶。','pan',
-    buttons('投入茶青','load','aria-label="下锅" disabled') + buttons('继续揉捻','finish','hidden disabled'))
-  const pan=createFixation(performance.now(),{manual:true})
+  workPage('fixation','杀青·控温','锅温自动上升，进入绿色区间时投入茶青。','pan',
+    buttons('投入茶青','load') + buttons('继续揉捻','finish','hidden disabled'))
+  const pan=createFixation(performance.now(),{timing:true})
   const surface=view.querySelector('#tea-tool')
   const leaf=view.querySelector('#tea-leaves')
   const panel=view.querySelector('.tea-stage-panel')
@@ -271,10 +288,10 @@ function fixation() {
   leaf.hidden=true
   meters.hidden=true
   panel.insertAdjacentHTML('afterbegin',`<div class="tea-pan-temperature"><b>当前锅温</b><output id="tea-temperature"></output></div>
-    <label class="tea-heat-slider"><small>适宜区间 ${fixationRange.min}–${fixationRange.max}°C</small>
-      <input aria-label="调整锅温" type="range" min="180" max="300" value="180">
-      <span><b>180°C</b><b>300°C</b></span></label>`)
-  const slider=panel.querySelector('input')
+    <div class="tea-heat-gauge"><small>适宜区间 ${fixationRange.min}–${fixationRange.max}°C</small>
+      <div class="tea-temperature-track"><meter aria-label="当前锅温" min="180" max="300" value="180"></meter><i aria-hidden="true"></i></div>
+      <span><b>180°C</b><b>300°C</b></span></div>`)
+  const gauge=panel.querySelector('meter')
   const display=panel.querySelector('output')
   panel.insertAdjacentHTML('afterend',`<div class="tea-fresh-basket">${teaArt('props/kneading_tray')}${teaArt('leaves/fresh')}<strong>${run.recognition.grade}茶青 ×${run.recognition.freshLeaves}</strong></div>`)
   const fresh=view.querySelector('.tea-fresh-basket')
@@ -284,17 +301,19 @@ function fixation() {
   const pour=surface.querySelector('.tea-pour')
   let loaded=false
   let pouring
-  pan.setTemperature(180,performance.now())
-  slider.addEventListener('input',()=>{pan.setTemperature(Number(slider.value),performance.now());tick()})
+  let loadMessage=''
   function tick() {
     const current=pan.advance(performance.now())
     display.value=current.temperature+'°C'
-    load.disabled=loaded || pouring!==undefined || !current.canLoad
+    gauge.value=current.temperature
+    gauge.parentElement.style.setProperty('--heat-position', ((gauge.value-180)/120*100)+'%')
+    load.disabled=loaded || pouring!==undefined
+    load.classList.toggle('tea-at-temperature',current.canLoad)
     finish.disabled=!loaded || (current.progress<.84 && !current.done)
     cue.classList.toggle('is-beat',current.beatOpen)
     if (loaded) meterRows([['翻炒进度',current.progress]])
-    readout(loaded ? (current.beatOpen ? '节奏正好，左右滑动！' : '保持均匀翻炒')
-      : pouring!==undefined ? '茶青正在入锅…' : '')
+    readout(loaded ? (current.beatOpen ? '节奏正好，左右滑动！' : loadMessage)
+      : pouring!==undefined ? loadMessage : '')
   }
   function beginStirring() {
     pouring=undefined
@@ -302,7 +321,7 @@ function fixation() {
     document.body.dataset.phase='stir'
     title.innerHTML=teaArt('titles/wok','杀青·翻炒')
     hint.textContent='左右滑动锅内茶叶，保持均匀翻炒。'
-    slider.closest('label').hidden=true
+    gauge.closest('.tea-heat-gauge').hidden=true
     leaf.hidden=cue.hidden=meters.hidden=finish.hidden=false
     pour.hidden=load.hidden=fresh.hidden=true
     tick()
@@ -314,9 +333,13 @@ function fixation() {
     tick()
   })
   onActions(action=>{
-    if (action==='load' && !load.disabled && pan.load(performance.now())) {
+    if (action==='load' && !load.disabled) {
+      const temperature=pan.load(performance.now())
+      if (temperature===false) return
+      const timing=temperature<fixationRange.min ? '投茶偏早' : temperature>fixationRange.max ? '投茶偏晚' : '适温投茶'
+      loadMessage=temperature+'°C · '+timing
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) beginStirring()
-      else { pour.hidden=false; slider.disabled=true; pouring=setTimeout(beginStirring,480);tick() }
+      else { pour.hidden=false; pouring=setTimeout(beginStirring,480);tick() }
     }
     if (action==='finish' && !finish.disabled) {
       run.fixation=pan.advance(performance.now()).quality

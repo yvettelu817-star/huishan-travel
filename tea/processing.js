@@ -14,9 +14,9 @@ function timeStep(from, to) {
   return (to - from) / 1000
 }
 
-export function createFixation(now, { manual = false } = {}) {
+export function createFixation(now, { timing = false } = {}) {
   let time = now
-  let temperature = 175
+  let temperature = timing ? 180 : 175
   let startedAt
   let entryQuality = 0
   let exposure = 0
@@ -35,7 +35,7 @@ export function createFixation(now, { manual = false } = {}) {
 
   function read(t) {
     const age = startedAt === undefined ? 0 : timeStep(startedAt, t)
-    const target = manual ? 260 : 260 + 26 * Math.sin(timeStep(now, t) / 2.35 - Math.PI / 2)
+    const target = timing ? 260 : 260 + 26 * Math.sin(timeStep(now, t) / 2.35 - Math.PI / 2)
     const progress = clamp(exposure)
     return {
       temperature: Math.round(temperature),
@@ -57,7 +57,8 @@ export function createFixation(now, { manual = false } = {}) {
       const next = Math.min(requestedEnd, time + 100)
       const dt = timeStep(time, next)
       const target = read(next).target
-      if (!manual || startedAt !== undefined) temperature = lerp(temperature, target, 1 - Math.exp(-dt / 2.55))
+      if (timing && startedAt === undefined) temperature = Math.min(300, 180 + 9 * timeStep(now, next))
+      else temperature = lerp(temperature, target, 1 - Math.exp(-dt / 2.55))
       if (startedAt !== undefined) {
         const mixed = next <= mixedUntil
         exposure += dt * clamp((temperature - 160) / 108, 1.45) / fixationSeconds
@@ -70,18 +71,14 @@ export function createFixation(now, { manual = false } = {}) {
   }
   return {
     advance,
-    setTemperature(value, t) {
-      advance(t)
-      if (manual && startedAt === undefined && Number.isFinite(value)) temperature = 160 + clamp(value - 160, 140)
-      return read(time)
-    },
     load(t) {
       const before = advance(t)
-      if (startedAt !== undefined || !before.canLoad) return false
+      if (startedAt !== undefined || (!timing && !before.canLoad)) return false
       startedAt = time
-      entryQuality = clamp(1 - Math.abs(260 - temperature) / 28)
+      const distance = Math.abs(260 - before.temperature)
+      entryQuality = clamp(1 - distance / (before.canLoad ? 52 : 32))
       temperature -= 18
-      return true
+      return before.temperature
     },
     stir(t, strength = 1) {
       advance(t)

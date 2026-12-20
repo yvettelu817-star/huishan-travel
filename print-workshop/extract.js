@@ -1,60 +1,5 @@
 const GRID = 48
 
-export function signature(image) {
-  const scale = 250 / Math.max(image.width, image.height)
-  const canvas = document.createElement('canvas')
-  const w = canvas.width = Math.max(1, Math.round(image.width * scale))
-  const h = canvas.height = Math.max(1, Math.round(image.height * scale))
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  ctx.fillStyle = '#fff'
-  ctx.fillRect(0, 0, w, h)
-  ctx.drawImage(image, 0, 0, w, h)
-  const data = ctx.getImageData(0, 0, w, h).data
-  const hist = new Uint32Array(256)
-  const gray = new Uint8Array(w * h)
-  for (let i = 0; i < gray.length; i++) {
-    const p = i * 4
-    const value = Math.round(.299 * data[p] + .587 * data[p + 1] + .114 * data[p + 2])
-    gray[i] = value
-    hist[value]++
-  }
-  function quantile(q) {
-    let seen = 0
-    for (let value = 0; value < hist.length; value++) {
-      seen += hist[value]
-      if (seen >= gray.length * q) return value
-    }
-    return 255
-  }
-  const low = quantile(.04)
-  const high = quantile(.82)
-  if (high - low < 42) return null
-  const threshold = low + (high - low) * .52
-  let left = w, right = 0, top = h, bottom = 0, total = 0
-  for (let y = 2; y < h - 2; y++) {
-    for (let x = 2; x < w - 2; x++) {
-      if (gray[y * w + x] >= threshold) continue
-      left = Math.min(left, x)
-      right = Math.max(right, x)
-      top = Math.min(top, y)
-      bottom = Math.max(bottom, y)
-      total++
-    }
-  }
-  const width = right - left + 1, height = bottom - top + 1
-  if (width < 20 || height < 20 || total < 80 || total > width * height * .62) return null
-  const grid = new Uint8Array(GRID * GRID)
-  for (let y = top; y <= bottom; y++) {
-    for (let x = left; x <= right; x++) {
-      if (gray[y * w + x] >= threshold) continue
-      const tx = Math.floor((x - left) * GRID / width)
-      const ty = Math.floor((y - top) * GRID / height)
-      grid[ty * GRID + tx] = 1
-    }
-  }
-  return grid
-}
-
 function coverage(mask, target, angle) {
   let hit = 0, total = 0
   const center = (GRID - 1) / 2
@@ -93,21 +38,135 @@ export function identify(photo, references) {
   return ranked[0]?.score >= .63 && ranked[0].score - (ranked[1]?.score ?? 0) >= .07 ? ranked[0].id : null
 }
 
-export function extractPattern(mask) {
-  if (!mask) return null
-  const paths = []
-  const step = 10
-  const margin = (640 - GRID * step) / 2
-  const filled = (x,y) => x>=0 && x<GRID && y>=0 && y<GRID && Boolean(mask[y*GRID+x])
-  const point = (x,y) => [margin+x*step,margin+y*step]
-  // Trace the boundaries of tonal regions so dark window openings do not
-  // become solid rectangles in the finished relief.
-  for (let y=0;y<GRID;y++) for(let x=0;x<GRID;x++) {
-    if (!filled(x,y)) continue
-    if (!filled(x-1,y)) paths.push([point(x,y),point(x,y+1)])
-    if (!filled(x+1,y)) paths.push([point(x+1,y),point(x+1,y+1)])
-    if (!filled(x,y-1)) paths.push([point(x,y),point(x+1,y)])
-    if (!filled(x,y+1)) paths.push([point(x,y+1),point(x+1,y+1)])
+// Segment coherent tonal structures at two scales after compensating for lighting.
+function canvas(width, height) {
+  return Object.assign(document.createElement('canvas'), {width, height})
+}
+
+function blurred(source, radius) {
+  const layer = canvas(source.width, source.height)
+  const ctx = layer.getContext('2d')
+  ctx.filter = `blur(${radius}px)`
+  ctx.drawImage(source,0,0)
+  return ctx.getImageData(0,0,layer.width,layer.height).data
+}
+
+function components(mask,w,h,minArea) {
+  const seen = new Uint8Array(mask.length)
+  const queue = new Int32Array(mask.length)
+  let count = 0, area = 0, left = w, right = -1, top = h, bottom = -1
+  for (let start=0;start<mask.length;start++) {
+    if (!mask[start] || seen[start]) continue
+    let length=1, x0=w, x1=0, y0=h, y1=0
+    queue[0]=start
+    seen[start]=1
+    for (let i=0;i<length;i++) {
+      const p=queue[i], x=p%w, y=Math.floor(p/w)
+      x0=Math.min(x0,x); x1=Math.max(x1,x)
+      y0=Math.min(y0,y); y1=Math.max(y1,y)
+      for (const q of [x>0?p-1:-1,x<w-1?p+1:-1,p-w,p+w]) {
+        if (!mask[q] || seen[q]) continue
+        seen[q]=1
+        queue[length++]=q
+      }
+    }
+    const extent=Math.max(x1-x0,y1-y0)
+    const border=(x0<=4)+(y0<=4)+(x1>=w-5)+(y1>=h-5)
+    if (length<minArea || extent<11 || (border>=2 && length>mask.length*.34)) {
+      for (let i=0;i<length;i++) mask[queue[i]]=0
+      continue
+    }
+    count++
+    area+=length
+    left=Math.min(left,x0); right=Math.max(right,x1)
+    top=Math.min(top,y0); bottom=Math.max(bottom,y1)
   }
-  return paths.length ? paths : null
+  return {mask,count,area,left,top,width:right-left+1,height:bottom-top+1}
+}
+
+export function signature(image) {
+  const target=canvas(GRID,GRID)
+  const ctx=target.getContext('2d')
+  ctx.drawImage(image,0,0,GRID,GRID)
+  const pixels=ctx.getImageData(0,0,GRID,GRID).data
+  return Uint8Array.from({length:GRID*GRID},(_,i)=>Number(pixels[i*4+3]>84))
+}
+
+// Encode contiguous ink runs as vector paths. This preserves mask holes exactly.
+function maskSvg(binary) {
+  const {width,height,data}=binary
+  const runs=[]
+  for(let y=0;y<height;y++) {
+    let start=-1
+    for(let x=0;x<=width;x++) {
+      const ink=x<width && data[(y*width+x)*4+3]
+      if(ink && start<0) start=x
+      if(ink || start<0) continue
+      runs.push(`M${start} ${y+.5}h${x-start}`)
+      start=-1
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"><path fill="none" stroke="black" d="${runs.join('')}"/></svg>`
+}
+
+export function extractPattern(image, simplification=0) {
+  const scale=300/Math.max(image.width,image.height)
+  const w=Math.round(image.width*scale), h=Math.round(image.height*scale)
+  if (Math.min(w,h)<24) return null
+  const input=canvas(w,h)
+  const ctx=input.getContext('2d')
+  ctx.fillStyle='#fff'
+  ctx.fillRect(0,0,w,h)
+  ctx.drawImage(image,0,0,w,h)
+  const fine=blurred(input,1.3+simplification*.65)
+  const structure=blurred(input,3+simplification*.8)
+  const lighting=blurred(input,15)
+  const luma=(rgb,i)=>.2126*rgb[i]+.7152*rgb[i+1]+.0722*rgb[i+2]
+  const score=(i,sign)=>sign*(luma(structure,i)-luma(lighting,i))
+  const candidates=[1,-1].map(sign=>{
+    const mask=new Uint8Array(w*h)
+    for (let y=4;y<h-4;y++) for (let x=4;x<w-4;x++) {
+      const i=y*w+x, p=i*4
+      if (score(p,sign)>5+simplification*1.7 &&
+          sign*(luma(fine,p)-luma(lighting,p))>8+simplification*2) mask[i]=1
+    }
+    return components(mask,w,h,Math.max(28,Math.round(w*h*(.00055+simplification*.00065))))
+  }).filter(c=>c.area>w*h*.009 && c.width>22 && c.height>22 && c.area<w*h*.43)
+  candidates.sort((a,b)=>b.area/(1+b.count*.11)-a.area/(1+a.count*.11))
+  const best=candidates[0]
+  if (!best) return null
+  // A border, seam or row of carving fragments can dominate the contrast.
+  // Ask for a tighter crop when the extracted ink is mostly long straight bars.
+  const rows=new Uint16Array(h), columns=new Uint16Array(w)
+  best.mask.forEach((on,i)=>{
+    if (!on) return
+    rows[Math.floor(i/w)]++
+    columns[i%w]++
+  })
+  const barInk=best.mask.reduce((sum,on,i)=>sum+(on &&
+    (rows[Math.floor(i/w)]>best.width*.65 || columns[i%w]>best.height*.65) ? 1 : 0),0)
+  const needsCrop=Math.max(best.width,best.height)/Math.min(best.width,best.height)>3.4 ||
+    (barInk/best.area>.44 && best.area/(best.width*best.height)<.25)
+  if (needsCrop) return null
+  const raw=canvas(w,h)
+  const pixels=raw.getContext('2d').createImageData(w,h)
+  best.mask.forEach((on,i)=>{if(on) pixels.data[i*4+3]=255})
+  raw.getContext('2d').putImageData(pixels,0,0)
+  const mask=canvas(640,640)
+  const output=mask.getContext('2d')
+  const ratio=550/Math.max(best.width,best.height)
+  output.filter='blur(1.4px)'
+  output.drawImage(raw,(640-best.width*ratio)/2-best.left*ratio,(640-best.height*ratio)/2-best.top*ratio,w*ratio,h*ratio)
+  output.filter='none'
+  const binary=output.getImageData(0,0,640,640)
+  for(let i=3;i<binary.data.length;i+=4) binary.data[i]=binary.data[i]>=105 ? 255 : 0
+  output.putImageData(binary,0,0)
+  const linework=canvas(640,640)
+  const lines=linework.getContext('2d')
+  lines.fillStyle='#fff'
+  lines.fillRect(0,0,640,640)
+  lines.drawImage(mask,0,0)
+  const density=best.area/(best.width*best.height)
+  const complexity=best.count>16 || density>.58 ? 'complex' : best.count>6 || density>.36 ? 'medium' : 'simple'
+  return {mask:mask.toDataURL('image/png'),linework:linework.toDataURL('image/png'),signature:signature(mask),svg:maskSvg(binary),complexity}
 }

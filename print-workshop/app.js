@@ -1,7 +1,7 @@
 import { readStops, writeStop } from '../journey-data.js'
-import { signature, extractPattern, identify } from './extract.js'
-import { openCamera, stopCamera, capturePhoto, readPhoto } from '../pine-diary/camera.js'
-import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=smooth-impression'
+import { signature, extractPattern, identify } from './extract.js?v=photo-pattern'
+import { openCamera, stopCamera, capturePhoto } from '../pine-diary/camera.js'
+import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=photo-pattern'
 import { collection } from './storage.js?v=new-round'
 
 const root = document.querySelector('#workshop')
@@ -41,12 +41,15 @@ function loadArt(name) {
   image.src = asset(name)
   return image.decode().then(()=>image)
 }
-const maskFor = (card,mirrored=false) => patternMask(card.paths,mirrored,
-  card.photoDerived ? undefined : artwork.get(card.id))
+const photoMasks = new WeakMap()
+const maskFor = (card,mirrored=false) => patternMask(card.photoDerived ? null : card.paths,mirrored,
+  card.photoDerived ? photoMasks.get(card) : artwork.get(card.id))
 const exit = () => location.assign('./#route')
 const titles = { carve:'循线刻版', materials:'选纸选墨', ink:'刷色上版', press:'覆纸印制', result:'揭纸成画' }
 const unlocked = () => Boolean(readStops().xixinan?.time)
 let cards, references, state = null, stream, generation = 0
+const captureHint='寻找徽州建筑中的窗棂、木雕、砖雕或石雕，将一个完整纹样收入取景框。'
+const detailHint='这个纹样的细节有点丰富，小布建议你选择其中一个完整的小纹样进行拍摄哦！'
 let facing = 'environment'
 
 async function loadCards() {
@@ -100,7 +103,7 @@ function collect() {
 }
 function camera() {
   screen('camera','拍摄纹样',`<video id="feed" autoplay muted playsinline></video>
-    <div class="viewfinder" aria-hidden="true"></div><p id="camera-status" role="status">将纹样完整收入取景框</p>
+    <div class="viewfinder" aria-hidden="true"></div><p id="camera-status" role="status">${captureHint}</p>
     <div class="print-camera-controls">
       <button type="button" id="upload" aria-label="相册"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4"/><path d="m4 24 8-8 5 5 4-4 7 7"/><circle cx="22" cy="12" r="2"/></svg></button>
       <button type="button" id="shutter" aria-label="拍照"></button>
@@ -115,14 +118,32 @@ function camera() {
     byId('feed').srcObject=stream
     await byId('feed').play()
     if (generation===token) byId('shutter').disabled=false
-  }).catch(()=>{
-    if (generation===token) byId('camera-status').textContent='相机暂不可用，可以从相册上传。'
+  }).catch(error=>{
+    if (generation!==token) return
+    stopCamera(stream)
+    stream=null
+    byId('camera-status').textContent=!window.isSecureContext
+      ? '实时取景需要 HTTPS 或电脑本机地址。也可以从相册上传。'
+      : error.name==='NotAllowedError' ? '请在浏览器设置中允许相机权限，或从相册上传。'
+      : '当前设备无法开启相机，可以从相册上传。'
   })
   bindPhotoInput('upload')
   on('flip',()=>{ facing=facing==='environment'?'user':'environment';camera() })
   on('shutter',()=>{
-    try { void preparePhoto(capturePhoto(byId('feed')),token) }
-    catch { byId('camera-status').textContent='相机尚未准备好。' }
+    try {
+      const feed=byId('feed')
+      const bounds=feed.getBoundingClientRect()
+      const frame=root.querySelector('.viewfinder').getBoundingClientRect()
+      const scale=Math.max(bounds.width/feed.videoWidth,bounds.height/feed.videoHeight)
+      const width=feed.videoWidth*scale, height=feed.videoHeight*scale
+      const left=bounds.left+(bounds.width-width)/2
+      const top=bounds.top+(bounds.height-height)/2
+      const trim=fraction=>Math.max(0,Math.min(80,Math.round(fraction*100)))
+      void preparePhoto(capturePhoto(feed),token,{
+        left:trim((frame.left-left)/width),right:trim((left+width-frame.right)/width),
+        top:trim((frame.top-top)/height),bottom:trim((top+height-frame.bottom)/height)
+      })
+    } catch { byId('camera-status').textContent='相机尚未准备好。' }
   })
 }
 function bindPhotoInput(trigger) {
@@ -132,43 +153,124 @@ function bindPhotoInput(trigger) {
     const file=event.target.files[0]
     event.target.value=''
     if (!file) return
-    try {
-      const photo=await readPhoto(file)
-      if(generation===token) await preparePhoto(photo,token)
-    } catch {
-      if(generation===token) byId('camera-status').textContent='无法读取照片，请重试。'
-    }
+    void preparePhoto(file,token)
   })
 }
-async function preparePhoto(photo,token) {
+
+async function preparePhoto(original,token,crop={left:0,right:0,top:0,bottom:0}) {
   const status=byId('camera-status')
-  status.textContent='正在提取照片中的线条…'
+  const source=typeof original==='string' ? original : URL.createObjectURL(original)
+  stopCamera(stream)
+  stream=null
+  const shutter=byId('shutter')
+  if (shutter) shutter.disabled=true
   try {
-    const img=new Image()
-    img.src=photo
-    await img.decode()
+    const image=new Image()
+    image.src=source
+    await image.decode()
     if(generation!==token) return
-    const sampled=signature(img)
-    const paths=extractPattern(sampled)
-    if(!paths) {
-      status.textContent='没有找到清晰线条。请靠近纹样，避开反光后重拍。'
-      return
-    }
-    const match = cards.find(card=>card.id===identify(sampled,references))
-    confirmPhoto(photo,paths,match)
+    editPhoto({original,image,rotation:0,crop})
   } catch {
-    if(generation===token) status.textContent='无法提取纹样，请重新拍摄。'
+    if(generation===token) status.textContent='无法读取照片，请从相册重新选取；也可返回后重新拍摄。'
+  } finally {
+    if(typeof original!=='string') URL.revokeObjectURL(source)
   }
 }
-function confirmPhoto(photo,paths,match) {
-  screen('confirm','确认纹样',`<div class="print-compare"><figure><img id="source-photo" alt="实景照片"><figcaption>实景照片</figcaption></figure>
-    <figure><canvas id="linework" width="640" height="640" aria-label="从照片提取的线稿"></canvas><figcaption id="line-caption">提取线稿</figcaption></figure></div>
-    ${actions(button('retake','重新拍摄'),button('accept','确认使用','primary'))}`,camera)
-  byId('source-photo').src=photo
-  byId('linework').getContext('2d').drawImage(tintedMask(patternMask(paths),'#315a37'),0,0)
+
+function editPhoto(photo) {
+  screen('crop','裁剪纹样',`<p class="print-hint">保留一个完整纹样，尽量裁掉周围建筑和阴影。</p>
+    <canvas id="crop-preview" aria-label="裁剪预览"></canvas>
+    <div class="crop-controls">${Object.entries({left:'裁掉左侧',right:'裁掉右侧',top:'裁掉上方',bottom:'裁掉下方'}).map(([edge,label])=>
+      `<label>${label}<input id="crop-${edge}" type="range" min="0" max="80" value="${photo.crop[edge]}"></label>`).join('')}</div>
+    ${actions(button('rotate','旋转 90°'),button('crop-accept','确认并提取','primary'))}`,camera)
+  const preview=byId('crop-preview')
+  const {image}=photo
+  const rotated=document.createElement('canvas')
+  function redraw() {
+    const turn=photo.rotation%2
+    const scale=Math.min(1,1200/Math.max(image.width,image.height))
+    rotated.width=Math.round((turn?image.height:image.width)*scale)
+    rotated.height=Math.round((turn?image.width:image.height)*scale)
+    const ctx=rotated.getContext('2d')
+    ctx.translate(rotated.width/2,rotated.height/2)
+    ctx.rotate(photo.rotation*Math.PI/2)
+    ctx.drawImage(image,-image.width*scale/2,-image.height*scale/2,image.width*scale,image.height*scale)
+    const {left,right,top,bottom}=photo.crop
+    preview.width=Math.max(1,Math.round(rotated.width*(100-left-right)/100))
+    preview.height=Math.max(1,Math.round(rotated.height*(100-top-bottom)/100))
+    preview.getContext('2d').drawImage(rotated,rotated.width*left/100,rotated.height*top/100,preview.width,preview.height,0,0,preview.width,preview.height)
+  }
+  for(const [edge,opposite] of Object.entries({left:'right',right:'left',top:'bottom',bottom:'top'})) {
+    const input=byId('crop-'+edge)
+    input.addEventListener('input',()=>{
+      photo.crop[edge]=Math.min(Number(input.value),85-photo.crop[opposite])
+      input.value=photo.crop[edge]
+      redraw()
+    })
+  }
+  on('rotate',()=>{
+    photo.rotation=(photo.rotation+1)%4
+    const {left,right,top,bottom}=photo.crop
+    photo.crop={left:bottom,right:top,top:left,bottom:right}
+    for(const edge of Object.keys(photo.crop)) byId('crop-'+edge).value=photo.crop[edge]
+    redraw()
+  })
+  on('crop-accept',()=>confirmPhoto(photo,preview,0))
+  redraw()
+}
+
+function confirmPhoto(photo,cropped,level) {
+  screen('confirm','确认纹样',`<div class="print-compare"><figure><img id="source-photo" alt="实景原照"><figcaption>实景原照</figcaption></figure>
+    <figure><img id="linework" alt="从照片提取的黑白线稿" hidden><figcaption id="line-caption">正在提取纹样…</figcaption></figure></div>
+    <p id="pattern-status" class="print-hint" role="status"></p>
+    ${actions(button('recrop','重新裁剪'),button('simplify',level?'进一步简化':'尝试简化'))}
+    ${actions(button('retake','重新拍摄'),button('accept','使用此纹样','primary'))}`,()=>editPhoto(photo))
+  const source=byId('source-photo')
+  if(typeof photo.original==='string') source.src=photo.original
+  else {
+    const url=URL.createObjectURL(photo.original)
+    source.src=url
+    void source.decode().catch(()=>{}).finally(()=>URL.revokeObjectURL(url))
+  }
   on('retake',camera)
-  if (match) byId('line-caption').textContent = '相似纹样 · '+match.title
-  on('accept',()=>start({id:match?.id??'photo',title:match?.title??'实景拾纹',paths,photoDerived:true},'photo'))
+  on('recrop',()=>editPhoto(photo))
+  on('simplify',()=>confirmPhoto(photo,cropped,level+1))
+  byId('simplify').disabled=level>=3
+  byId('accept').disabled=true
+  const token=generation
+  requestAnimationFrame(()=>requestAnimationFrame(async ()=>{
+    if(generation!==token) return
+    try {
+      const extracted=extractPattern(cropped,level)
+      if(!extracted) {
+        byId('line-caption').textContent='未找到清晰完整的纹样'
+        byId('pattern-status').textContent=detailHint
+        return
+      }
+      const match=cards.find(card=>card.id===identify(extracted.signature,references))
+      const title=match?.title??'自定义纹样'
+      const mask=new Image()
+      mask.src=extracted.mask
+      await mask.decode()
+      if(generation!==token) return
+      const linework=byId('linework')
+      linework.src=extracted.linework
+      linework.hidden=false
+      byId('line-caption').textContent=title
+      const needsReview=extracted.complexity==='complex' && level===0
+      byId('pattern-status').textContent=needsReview ? detailHint : '请核对主体轮廓。黑色部分会保留并印在纸上。'
+      const card={id:'photo',title,photoDerived:true,pattern:{
+        original:photo.original,cropped:cropped.toDataURL('image/png'),linework:extracted.linework,
+        mask:extracted.mask,svg:extracted.svg,complexity:extracted.complexity,status:'extracted',category:match?.id??'custom'
+      }}
+      photoMasks.set(card,mask)
+      byId('accept').disabled=needsReview
+      on('accept',()=>start(card,'photo'))
+    } catch {
+      if(generation!==token) return
+      byId('line-caption').textContent='提取失败，请重新裁剪或拍摄。'
+    }
+  }))
 }
 function start(card,source) {
   state={ id:crypto.randomUUID(), card, source, ink:'red', paper:'xuan', progress:{} }
@@ -334,7 +436,7 @@ function result() {
     try {
       const {id,card,ink,paper,source,finishedAt}=state
       const image=byId('work').toDataURL('image/webp',.9)
-      await collection('readwrite',store=>store.put({id,title:card.title,patternId:card.id,ink,paper,source,finishedAt,image}))
+      await collection('readwrite',store=>store.put({id,title:card.title,patternId:card.id,ink,paper,source,finishedAt,image,...(card.pattern ? {pattern:card.pattern} : {})}))
       if(save.isConnected) save.textContent='已收藏'
     } catch {
       if(save.isConnected) {
@@ -407,7 +509,7 @@ try {
     ...Object.entries(artworkNames).map(async ([id,name])=>artwork.set(id,await loadArt('patterns/'+name))),
     ...Object.entries(paperNames).map(async ([id,name])=>paperImages.set(id,await loadArt('props/paper_'+name)))
   ])
-  references=cards.map(card=>({ id:card.id, mask:signature(tintedMask(maskFor(card),'#222')) }))
+  references=cards.map(card=>({ id:card.id, mask:signature(maskFor(card)) }))
     .filter(item=>item.mask)
   openEntry()
   window.addEventListener('pageshow',event=>{ if(event.persisted) openEntry() })

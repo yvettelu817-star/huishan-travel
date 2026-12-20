@@ -23,6 +23,10 @@ export function patternMask(paths, mirrored = false, artwork) {
   const ctx = mask.getContext('2d')
   if (mirrored) { ctx.translate(size,0); ctx.scale(-1,1) }
   if (artwork) {
+    if (paths == null) {
+      ctx.drawImage(artwork,0,0,size,size)
+      return mask
+    }
     const scale = 566 / Math.max(artwork.width,artwork.height)
     const width = artwork.width*scale, height = artwork.height*scale
     ctx.drawImage(artwork,(size-width)/2,(size-height)/2,width,height)

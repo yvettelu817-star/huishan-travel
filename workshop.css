@@ -275,3 +275,32 @@ body:has(#workshop[data-phase="cover"]) {
 #workshop .result-actions #save { width:68%; height:53%; font-size:min(7.3cqw,3.8cqh); }
 #workshop .result-actions #another { width:41%; height:39%; font-size:min(5.6cqw,2.85cqh); color:#2c7542; }
 .result-status { position:absolute; bottom:.45%; inset-inline:10%; font-size:12px; color:#703a24; background:#fff8e7; border-radius:8px; }
+
+[data-phase=crop] .print-screen, [data-phase=confirm] .print-screen {
+  overflow-y:auto;
+}
+#crop-preview {
+  display:block;
+  width:100%;
+  height:min(42dvh,400px);
+  object-fit:contain;
+  border-radius:15px;
+  background:#fff9e9;
+}
+.crop-controls {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px 12px;
+}
+.crop-controls label { display:grid; gap:3px; font-size:14px; }
+.crop-controls input { width:100%; accent-color:#648646; }
+.print-compare {
+  flex:1 0 auto;
+  grid-template-columns:1fr 1.65fr;
+}
+.print-compare img {
+  object-fit:contain;
+}
+.print-compare img[hidden] { display:none; }
+[data-phase=camera] #feed { pointer-events:none; }
+.print-camera-controls { position:relative; z-index:1; }

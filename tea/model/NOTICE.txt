@@ -1,0 +1,7 @@
+Tea-bud MobileNetV3 classifier, fine-trained head on tea_bud001 version 1.
+Dataset: tea buds, Roboflow Universe, CC BY 4.0.
+https://universe.roboflow.com/tea-buds/tea_bud001
+https://creativecommons.org/licenses/by/4.0/
+Changes: group exclusion for near duplicates, annotated region crops, and training augmentation.
+MobileNetV3 Small initialized with the publicly distributed TorchVision ImageNet weights.
+ONNX Runtime Web 1.22.0: Copyright Microsoft Corporation, MIT.

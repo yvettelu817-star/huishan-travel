@@ -1,16 +1,12 @@
-const grades = Object.freeze({
-  'bud-one-opening-leaf': { label: '一芽一叶初展', score: 100, grade: '特级', freshLeaves: 3 },
-  'bud-one-leaf': { label: '一芽一叶', score: 84, grade: '一级', freshLeaves: 2 },
-  'bud-two-leaves': { label: '一芽两叶', score: 70, grade: '二级', freshLeaves: 1 }
-})
+import { teaClasses as grades, teaRewardShapes, primaryTeaShape } from './tea-classes.js?v=tea-four-shapes'
 
 export function confirmTeaShape(shape) {
-  if (!Object.hasOwn(grades, shape)) throw new RangeError('Unknown tea leaf shape')
+  if (!teaRewardShapes.includes(shape)) throw new RangeError('Unknown tea reward shape')
   return { mode:'manual', shape, ...grades[shape], canSaveReward:true }
 }
 
 export function simulateTeaPicking(random = Math.random) {
-  const shapes = Object.keys(grades)
+  const shapes = teaRewardShapes
   const shape = shapes[Math.floor(random() * shapes.length)]
   return { mode: 'simulation', shape, ...grades[shape], canSaveReward: false }
 }
@@ -58,22 +54,27 @@ export function createTeaCamera(video, mediaDevices = globalThis.navigator?.medi
         throw error
       }
     },
-    async capture() {
+    async capture(frame) {
       if (!stream || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
         throw new TeaRecognitionError('camera-not-ready', '相机尚未就绪，请稍后拍摄。')
       }
       const canvas = document.createElement('canvas')
       const { videoWidth, videoHeight } = video
       const bounds = video.getBoundingClientRect()
-      const aspect = bounds.width > 0 && bounds.height > 0 ? bounds.width / bounds.height : videoWidth / videoHeight
-      const width = Math.min(videoWidth, videoHeight * aspect)
-      const height = Math.min(videoHeight, videoWidth / aspect)
-      const scale = Math.min(1, 1280 / Math.max(width, height))
-      canvas.width = Math.max(1, Math.round(width * scale))
-      canvas.height = Math.max(1, Math.round(height * scale))
-      const context = canvas.getContext('2d')
-      if (!context) throw new TeaRecognitionError('capture', '无法读取相机画面。')
-      context.drawImage(video, (videoWidth - width) / 2, (videoHeight - height) / 2, width, height, 0, 0, canvas.width, canvas.height)
+      const displayScale=Math.max(bounds.width/videoWidth,bounds.height/videoHeight) || 1
+      const crop=frame?.getBoundingClientRect() ?? bounds
+      const offsetX=(bounds.width-videoWidth*displayScale)/2
+      const offsetY=(bounds.height-videoHeight*displayScale)/2
+      const x=Math.max(0,(crop.left-bounds.left-offsetX)/displayScale)
+      const y=Math.max(0,(crop.top-bounds.top-offsetY)/displayScale)
+      const width=Math.min(videoWidth-x,crop.width/displayScale || videoWidth)
+      const height=Math.min(videoHeight-y,crop.height/displayScale || videoHeight)
+      const scale=Math.min(1,1280/Math.max(width,height))
+      canvas.width=Math.max(1,Math.round(width*scale))
+      canvas.height=Math.max(1,Math.round(height*scale))
+      const context=canvas.getContext('2d')
+      if (!context) throw new TeaRecognitionError('capture','无法读取相机画面。')
+      context.drawImage(video,x,y,width,height,0,0,canvas.width,canvas.height)
       const photo = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .86))
       if (!photo) throw new TeaRecognitionError('capture', '未能生成照片，请重试。')
       return photo
@@ -93,8 +94,8 @@ export function createPickingWindow({ durationMs, now = Date.now() } = {}) {
   }
 }
 
-export function createTeaRecognizer({ endpoint, developmentFixture, fetcher = globalThis.fetch } = {}) {
-  const mode = endpoint ? 'live' : developmentFixture ? 'development' : 'unconfigured'
+export function createTeaRecognizer({ endpoint, predictor, developmentFixture, fetcher = globalThis.fetch } = {}) {
+  const mode = endpoint || predictor ? 'live' : developmentFixture ? 'development' : 'unconfigured'
   return {
     mode,
     async recognize(photo, { signal } = {}) {
@@ -105,7 +106,14 @@ export function createTeaRecognizer({ endpoint, developmentFixture, fetcher = gl
       let result
       if (mode === 'development') {
         result = await developmentFixture(photo, { signal })
-      } else {
+      } else if (predictor) {
+        try { result=await predictor(photo,{signal}) }
+        catch (error) {
+          if (signal?.aborted) throw error
+          if (!endpoint) throw new TeaRecognitionError('recognition-failed','识别模型暂不可用。')
+        }
+      }
+      if (mode==='live' && !result && endpoint) {
         const url = new URL(endpoint, globalThis.location?.origin)
         if (globalThis.location && url.origin !== globalThis.location.origin) {
           throw new TeaRecognitionError('endpoint', '识别接口必须使用本站地址。')
@@ -116,12 +124,15 @@ export function createTeaRecognizer({ endpoint, developmentFixture, fetcher = gl
         if (!response.ok) throw new TeaRecognitionError('recognition-failed', '暂时无法识别茶芽，请重试。')
         result = await response.json().catch(() => null)
       }
-      const shape = result?.shape
+      const shape = primaryTeaShape(result?.shape)
       const confidence = result?.confidence
-      if (!Object.hasOwn(grades, shape) || !Number.isFinite(confidence) || confidence < .65 || confidence > 1) {
+      const threshold = result?.threshold ?? .65
+      const entry=Object.hasOwn(grades,shape) ? grades[shape] : null
+      if (!entry || !Number.isFinite(confidence) || !Number.isFinite(threshold)
+        || threshold<0 || threshold>1.01 || confidence < threshold || confidence > 1) {
         throw new TeaRecognitionError('uncertain', '未能确认芽叶形态，请对准清晰的芽叶重拍。')
       }
-      return { mode, shape, confidence, ...grades[shape], canSaveReward: mode === 'live' }
+      return { mode, shape, confidence, ...entry, canSaveReward: mode==='live' && entry.outcome==='reward' }
     }
   }
 }

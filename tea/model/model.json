@@ -1,0 +1,8 @@
+{
+  "classes": ["single-bud","bud-one-leaf","bud-two-leaves","bud-three-leaves"],
+  "size": 224,
+  "temperature": 1.3919641942159744,
+  "threshold": 0,
+  "model": "./model/tea_bud001.onnx",
+  "runtime": "./model/ort.wasm.min.mjs"
+}

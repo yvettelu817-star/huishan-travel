@@ -16,8 +16,11 @@ export function createTeaBatchRecord({ id, recognition, fixation, rolling, roast
 export function openTeaRecords(storage = globalThis.indexedDB) {
   return new Promise((resolve, reject) => {
     if (!storage) return reject(new Error('当前浏览器无法保存制茶手账。'))
-    const request = storage.open('huangshan-tea', 1)
-    request.onupgradeneeded = () => request.result.createObjectStore('batches', { keyPath: 'id' })
+    const request = storage.open('huangshan-tea', 2)
+    request.onupgradeneeded = event => {
+      if (event.oldVersion < 1) request.result.createObjectStore('batches',{keyPath:'id'})
+      if (event.oldVersion < 2) request.result.createObjectStore('discoveries',{keyPath:'shape'})
+    }
     request.onsuccess = () => {
       const db = request.result
       db.onversionchange = () => db.close()
@@ -48,4 +51,18 @@ export async function saveTeaBatch(run, storage) {
   } finally {
     db.close()
   }
+}
+
+export async function teaDiscoveries(shape) {
+  if (shape && shape!=='single-bud') throw new TypeError('Invalid tea discovery')
+  const database=await openTeaRecords()
+  try {
+    return await new Promise((resolve,reject)=>{
+      const transaction=database.transaction('discoveries',shape?'readwrite':'readonly')
+      const store=transaction.objectStore('discoveries')
+      const request=shape ? store.put({shape}) : store.getAllKeys()
+      transaction.oncomplete=()=>resolve(request.result)
+      transaction.onabort=()=>reject(transaction.error ?? new Error('茶园图鉴暂不可用。'))
+    })
+  } finally { database.close() }
 }

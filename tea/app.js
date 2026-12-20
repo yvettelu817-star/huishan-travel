@@ -1,6 +1,9 @@
-import { confirmTeaShape, createPickingWindow, createTeaCamera, createTeaRecognizer } from './camera.js?v=tea-leaf-layers'
-import { createFixation, createFreeRolling, createRoasting, fixationRange, gradeBatch } from './processing.js?v=tea-leaf-layers'
-import { openTeaRecords, saveTeaBatch } from './records.js?v=tea-leaf-layers'
+import { confirmTeaShape, createPickingWindow, createTeaCamera, createTeaRecognizer } from './camera.js?v=tea-four-shapes'
+import { createFixation, createFreeRolling, createRoasting, fixationRange, gradeBatch } from './processing.js?v=tea-vision'
+import { openTeaRecords, saveTeaBatch, teaDiscoveries } from './records.js?v=tea-vision'
+import { teaRewardShapes, primaryTeaShape } from './tea-classes.js?v=tea-four-shapes'
+import { createLocalTeaModel } from './tea-inference.js?v=tea-four-shapes'
+
 
 const viewport=window.visualViewport
 const standalone=matchMedia('(display-mode: standalone)')
@@ -25,7 +28,7 @@ const back = document.querySelector('#tea-back')
 const buttons = (label, action, extra = '') => `<button type="button" class="tea-button" data-action="${action}" ${extra}>${label}</button>`
 const asset = name => '../assets/' + name
 
-const teaArt = (name,alt='',className='') => `<img class="${className}" src="./art/${name}.webp${(name.startsWith("titles/") || name.startsWith("leaves/")) ? "?v=tea-leaf-layers" : ""}" alt="${alt}">`
+const teaArt = (name,alt='',className='') => `<img class="${className}" src="./art/${name}.webp${(name.startsWith("titles/") || name.startsWith("leaves/")) ? "?v=tea-vision" : ""}" alt="${alt}">`
 const props = { pan:'props/reference_wok', board:'props/kneading_tray', basket:'props/roasting-stand' }
 const leafLayout = [
   [15,25,-25],[36,17,13],[59,24,-18],[81,31,15],
@@ -44,7 +47,9 @@ function leafCluster(twisted) {
 const packages = { '特级':'special', '一级':'first', '二级':'second' }
 const artTitles = { home:'home', fixation:'heat', rolling:'rolling', roasting:'roasting', result:'result' }
 const development = new URLSearchParams(location.search).get('mode') === 'development'
+const modelMetadata = development ? undefined : document.querySelector('meta[name="tea-model"]')?.content
 const recognizer = createTeaRecognizer({
+  predictor: modelMetadata ? createLocalTeaModel(modelMetadata) : undefined,
   endpoint: development ? undefined : document.querySelector('meta[name="tea-recognition"]')?.content,
   developmentFixture: development ? async () => ({ shape:'bud-one-leaf', confidence:.9 }) : undefined
 })
@@ -72,7 +77,7 @@ function home() {
 }
 function capturePage() {
   const window = createPickingWindow({ durationMs: 30 * 60 * 1000 })
-  const simulated = recognizer.mode === 'unconfigured'
+  const unconfigured = recognizer.mode === 'unconfigured'
   const developmentNote = development ? '<p class="tea-tag">开发测试 · 使用样例标签，结果不计入正式收藏</p>' : ''
   page('capture','采集茶青',`<div class="tea-camera"><video muted playsinline></video>
       <div class="tea-viewfinder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -99,7 +104,7 @@ function capturePage() {
   let facing = 'environment'
   let photoUrl
   let confirmation
-  if (simulated) status.textContent = '示意画面 · 可开启相机或从相册上传。'
+  if (unconfigured) status.textContent = '示意画面 · 可开启相机或从相册上传。'
   const updateWindow = () => {
     const { remainingMs, open } = window.read()
     const seconds = Math.ceil(remainingMs / 1000)
@@ -155,8 +160,8 @@ function capturePage() {
       ready = await camera.open(facing)
       if (!ready || controller.signal.aborted) return
       cameraFrame.classList.add('camera-live')
-      shutter.setAttribute('aria-label', simulated ? '拍照确认芽叶' : '拍照识别')
-      status.textContent = simulated ? '相机已就绪 · 拍照后确认芽叶形态。' : '相机已就绪。'
+      shutter.setAttribute('aria-label', unconfigured ? '拍照确认芽叶' : '拍照识别')
+      status.textContent = unconfigured ? '相机已就绪 · 拍照后确认芽叶形态。' : '相机已就绪。'
     } catch (error) {
       if (!controller.signal.aborted && !busy) status.textContent = error.name==='NotAllowedError'
         ? '没有相机权限，可在系统设置中允许，或从相册上传。'
@@ -171,18 +176,26 @@ function capturePage() {
     if (action === 'shot' && !ready) { await openPreview(); return }
     busy = true
     updateWindow()
+    let photo
     try {
-      const photo = selectedPhoto ?? (action === 'shot' ? await camera.capture() : new Blob(['tea-development-fixture']))
-      if (simulated) {
+      photo = selectedPhoto ?? (action === 'shot' ? await camera.capture(cameraFrame.querySelector('.tea-viewfinder')) : new Blob(['tea-development-fixture']))
+      if (unconfigured) {
         showPicking(null,photo)
         return
       }
-      status.textContent = development ? '正在运行开发测试…' : '正在识别芽叶…'
+      status.textContent = development ? '正在运行开发测试…' : '正在识别茶青……'
       const recognition = await recognizer.recognize(photo, { signal:controller.signal })
       if (!controller.signal.aborted) showPicking(recognition, action==='fixture' ? null : photo)
     } catch (error) {
-      if (!controller.signal.aborted) status.textContent = error.code ? error.message
-        : error.name === 'NotAllowedError' ? '没有相机权限，可在系统设置中允许。' : '相机或识别暂时不可用，请重试。'
+      if (!controller.signal.aborted) {
+        const reason=error.code ? error.message : error.name==='NotAllowedError'
+          ? '没有相机权限，可在系统设置中允许。' : '相机或识别暂时不可用，请重试。'
+        status.textContent=reason
+        if (photo && action!=='fixture') {
+          if (error.code==='uncertain') showPicking({outcome:'retry',label:'暂未确认芽叶形态',reason},photo)
+          else showPicking(null,photo,reason)
+        }
+      }
     } finally {
       busy = false
       if (!controller.signal.aborted) updateWindow()
@@ -191,24 +204,35 @@ function capturePage() {
   view.addEventListener('click', captureAction)
   album.addEventListener('change', selectPhoto)
   void openPreview()
-  function showPicking(recognition, photo) {
+  function showPicking(recognition, photo, reason='自动识别暂未配置，请对照照片确认。') {
     confirmation?.remove()
     if (photoUrl) URL.revokeObjectURL(photoUrl)
     photoUrl = photo ? URL.createObjectURL(photo) : undefined
     const manual = recognition === null
-    const options = ['bud-one-opening-leaf','bud-one-leaf','bud-two-leaves'].map(shape=>{
+    const discovery=recognition?.outcome==='guide'
+    const rejected=['reject','retry'].includes(recognition?.outcome)
+    const options = teaRewardShapes.map(shape=>{
       const choice=confirmTeaShape(shape)
       return `<option value="${shape}">${choice.label}</option>`
     }).join('')
     confirmation = document.createElement('dialog')
     confirmation.className = 'tea-picking-help tea-picking-result'
     confirmation.setAttribute('aria-labelledby','tea-picking-result-title')
-    confirmation.innerHTML = `<h2 id="tea-picking-result-title">${manual ? '确认芽叶形态' : '发现茶青！'}</h2>
+    confirmation.innerHTML = `<h2 id="tea-picking-result-title">${manual ? '确认芽叶形态' : rejected ? '请重新采集' : '发现茶青！'}</h2>
       <img src="${photoUrl ?? './art/demo/tea_shoot_demo.webp'}" alt="${photo ? '本次采集照片' : '虚拟茶青'}">
-      ${manual ? `<p>自动识别暂不可用，请对照照片确认。</p><label>芽叶形态 <select required><option value="">请选择</option>${options}</select></label>`
+      ${manual ? `<p class="tea-recognition-reason"></p><label>芽叶形态 <select required><option value="">请选择</option>${options}</select></label>`
       : `<p>${recognition.label}</p>${development ? '<p class="tea-tag">开发测试标签</p>' : ''}`}
-      <div class="tea-claim-grade">${teaArt('leaves/fresh','')}<p class="tea-picking-grade">${recognition ? recognition.grade + '茶青 ×' + recognition.freshLeaves : ''}</p></div>
-      <div class="tea-actions"><button type="button" class="tea-button" id="tea-collect-leaves" ${manual ? 'disabled' : ''}>领取茶青</button><button type="button" class="tea-button" id="tea-retake">重新采集</button></div>`
+      ${discovery || rejected ? `<p class="tea-recognition-retry">${discovery ? '单芽可解锁茶园图鉴。' : recognition.outcome==='retry' ? '请重新采集一芽一叶或一芽二叶的茶梢。' : '无法确认茶芽，请对准完整嫩芽重新拍摄。'}</p>`
+      : `<div class="tea-claim-grade">${teaArt('leaves/fresh')}<p class="tea-picking-grade">${recognition?.grade ? recognition.grade + '茶青 ×' + recognition.freshLeaves : ''}</p></div>`}
+      <div class="tea-actions">${rejected ? '' : `<button type="button" class="tea-button" id="tea-collect-leaves" ${manual ? 'disabled' : ''}>${discovery ? '解锁图鉴' : '领取茶青'}</button>`}
+      <button type="button" class="tea-button" id="tea-retake">重新采集</button></div>`
+    if (recognition?.reason) confirmation.querySelector('.tea-recognition-retry').textContent=recognition.reason
+    if (manual) confirmation.querySelector('.tea-recognition-reason').textContent=reason
+    if (recognition?.mode==='live' && !manual) {
+      const confidence=document.createElement('p')
+      confidence.textContent='识别置信度 '+Math.round(recognition.confidence*100)+'%'
+      confirmation.querySelector('#tea-picking-result-title').after(confidence)
+    }
     view.append(confirmation)
     const select = confirmation.querySelector('select')
     const claim = confirmation.querySelector('#tea-collect-leaves')
@@ -217,16 +241,26 @@ function capturePage() {
     image.addEventListener('error',()=>{
       if (!photo) return
       if (select) select.disabled=true
-      claim.disabled=true
-      confirmation.querySelector('.tea-picking-grade').textContent='无法读取这张照片，请重新采集。'
+      if (claim) claim.disabled=true
+      status.textContent='无法读取这张照片，请重新采集。'
     })
     select?.addEventListener('change',()=>{
       selected = select.value ? confirmTeaShape(select.value) : null
       claim.disabled = !selected
       confirmation.querySelector('.tea-picking-grade').textContent = selected ? selected.grade + '茶青 ×' + selected.freshLeaves : ''
     })
-    claim.addEventListener('click',()=>{
+    claim?.addEventListener('click',async ()=>{
       if (!selected) return
+      if (discovery) {
+        claim.disabled=true
+        try {
+          await teaDiscoveries(selected.shape)
+          if (claim.isConnected) void teaGuide()
+        } catch {
+          if (claim.isConnected) { claim.disabled=false;claim.textContent='保存失败，重试解锁' }
+        }
+        return
+      }
       run = { id:crypto.randomUUID(), recognition:selected }
       fixation()
     })
@@ -402,7 +436,7 @@ function rolling() {
   const sprouts = [...leaf.querySelectorAll('img')]
   const finish = view.querySelector('[data-action="finish"]')
   const twisted = new Image()
-  const twistedSource = './art/leaves/twisted-leaf.webp?v=tea-leaf-layers'
+  const twistedSource = './art/leaves/twisted-leaf.webp?v=tea-vision'
   twisted.src = twistedSource
   let formed = 0
   function show(current) {
@@ -495,8 +529,7 @@ function result() {
 }
 const guideEntries = [
   ['single-bud', '单芽', '只采一个嫩芽，芽头肥壮，滋味鲜爽。'],
-  ['bud-one-opening-leaf', '一芽一叶初展', '第一片叶刚刚展开，鲜嫩含香。'],
-  ['bud-one-leaf', '一芽一叶展开', '第一片叶已完全展开，香气更足。'],
+  ['bud-one-leaf', '一芽一叶', '一个嫩芽带一片嫩叶。'],
   ['bud-two-leaves', '一芽二叶', '一芽带两片嫩叶，滋味更醇厚。'],
   ['bud-three-leaves', '一芽三叶', '一芽带三片嫩叶，叶质更饱满。']
 ]
@@ -531,7 +564,8 @@ async function teaGuide() {
     <ol class="tea-guide-list">${collectionGuideRows(new Set())}</ol>`)
   const status = view.querySelector('#tea-guide-status')
   try {
-    const unlocked = new Set((await readTeaBatches()).map(row => row.shape))
+    const [batches,discoveries]=await Promise.all([readTeaBatches(),teaDiscoveries()])
+    const unlocked=new Set([...batches.map(row=>primaryTeaShape(row.shape)),...discoveries])
     if (!status.isConnected) return
     const count = guideEntries.filter(([id]) => unlocked.has(id)).length
     status.textContent = `已解锁 ${count} / ${guideEntries.length}`

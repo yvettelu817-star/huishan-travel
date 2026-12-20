@@ -1,6 +1,6 @@
-import { confirmTeaShape, createPickingWindow, createTeaCamera, createTeaRecognizer, simulateTeaPicking } from './camera.js?v=tea-timing'
-import { createFixation, createFreeRolling, createRoasting, fixationRange, gradeBatch } from './processing.js?v=tea-timing'
-import { openTeaRecords, saveTeaBatch } from './records.js?v=tea-timing'
+import { confirmTeaShape, createPickingWindow, createTeaCamera, createTeaRecognizer } from './camera.js?v=tea-toss'
+import { createFixation, createFreeRolling, createRoasting, fixationRange, gradeBatch } from './processing.js?v=tea-toss'
+import { openTeaRecords, saveTeaBatch } from './records.js?v=tea-toss'
 
 const viewport=window.visualViewport
 const standalone=matchMedia('(display-mode: standalone)')
@@ -28,7 +28,7 @@ const asset = name => '../assets/' + name
 const teaArt = (name,alt='',className='') => `<img class="${className}" src="./art/${name}.webp" alt="${alt}">`
 const props = { pan:'props/reference_wok', board:'props/kneading_tray', basket:'props/roasting_basket' }
 const stageLeaves = { fixation:'fresh', rolling:'fixed', roasting:'rolled' }
-const rollingLeaves = { loose:'fixed', curled:'loose_leaves', formed:'rolled' }
+const rollingLeaves = { loose:'fixed', curled:'rolling-reference', formed:'rolled-reference' }
 const packages = { '特级':'special', '一级':'first', '二级':'second' }
 const artTitles = { home:'home', fixation:'heat', rolling:'rolling', roasting:'roasting', result:'result' }
 const development = new URLSearchParams(location.search).get('mode') === 'development'
@@ -73,11 +73,7 @@ function capturePage() {
       ${buttons('<span aria-hidden="true">↻</span>','switch-camera','aria-label="切换镜头"')}
     </div>
     <input type="file" accept="image/*" id="tea-album" hidden>
-    ${simulated ? buttons('模拟采摘','simulate') : development ? buttons('使用开发样例','fixture') : ''}
-    <dialog class="tea-picking-help" aria-labelledby="tea-picking-help-title"><form method="dialog">
-      <h2 id="tea-picking-help-title">采摘指引</h2><p>找一颗芽头和刚展开的第一片嫩叶，对准取景框后拍照。</p>
-      <button type="submit" class="tea-button">知道了</button>
-    </form></dialog>`)
+    ${development ? buttons('使用开发样例','fixture') : ''}`)
   const camera = createTeaCamera(view.querySelector('video'))
   const clock = view.querySelector('#tea-clock')
   const status = view.querySelector('#tea-status')
@@ -85,8 +81,8 @@ function capturePage() {
   const controller = new AbortController()
   const album = view.querySelector('#tea-album')
   const cameraFrame = view.querySelector('.tea-camera')
-  const help = view.querySelector('.tea-picking-help')
   let busy = false
+  let opening = false
   let ready = false
   let facing = 'environment'
   let photoUrl
@@ -96,7 +92,7 @@ function capturePage() {
     const { remainingMs, open } = window.read()
     const seconds = Math.ceil(remainingMs / 1000)
     clock.textContent = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':')
-    shutter.disabled = !open || busy
+    shutter.disabled = !open || busy || opening
     if (!open) status.textContent = '本次采摘窗口已结束。'
   }
   updateWindow()
@@ -122,36 +118,49 @@ function capturePage() {
   }
   function captureAction(event) {
     const action = event.target.closest('button')?.dataset.action
-    if (action === 'switch-camera' && !busy && window.read().open) { facing=facing==='environment'?'user':'environment'; ready=false; void collect('shot'); return }
-    if (action === 'picking-help') { help.showModal(); return }
+    if (action === 'switch-camera' && !busy && !opening && window.read().open) {
+      facing=facing==='environment'?'user':'environment'
+      void openPreview()
+      return
+    }
     if (action === 'album' && !busy && window.read().open) { album.click(); return }
-    if (['shot','fixture','simulate'].includes(action)) void collect(action)
+    if (['shot','fixture'].includes(action)) void collect(action)
   }
   function selectPhoto() {
     const photo = album.files?.[0]
     album.value = ''
     if (photo) void collect('album', photo)
   }
+  async function openPreview() {
+    if (opening || !window.read().open) return
+    opening = true
+    ready = false
+    cameraFrame.classList.remove('camera-live')
+    shutter.setAttribute('aria-label','开启相机')
+    status.textContent='正在开启相机…'
+    updateWindow()
+    try {
+      ready = await camera.open(facing)
+      if (!ready || controller.signal.aborted) return
+      cameraFrame.classList.add('camera-live')
+      shutter.setAttribute('aria-label', simulated ? '拍照确认芽叶' : '拍照识别')
+      status.textContent = simulated ? '相机已就绪 · 拍照后确认芽叶形态。' : '相机已就绪。'
+    } catch (error) {
+      if (!controller.signal.aborted && !busy) status.textContent = error.name==='NotAllowedError'
+        ? '没有相机权限，可在系统设置中允许，或从相册上传。'
+        : '相机暂不可用，可重试或从相册上传。'
+    } finally {
+      opening = false
+      if (!controller.signal.aborted) updateWindow()
+    }
+  }
   async function collect(action, selectedPhoto) {
     if (busy || !window.read().open || (action === 'fixture' && !development)) return
+    if (action === 'shot' && !ready) { await openPreview(); return }
     busy = true
     updateWindow()
     try {
-      if (action === 'shot' && !ready) {
-        status.textContent = '正在开启相机…'
-        ready = await camera.open(facing)
-        if (ready && !controller.signal.aborted) {
-          cameraFrame.classList.add('camera-live')
-          shutter.setAttribute('aria-label', simulated ? '拍照确认芽叶' : '拍照识别')
-          status.textContent = simulated ? '相机已就绪 · 拍照后确认芽叶形态。' : '相机已就绪。'
-        }
-        return
-      }
       const photo = selectedPhoto ?? (action === 'shot' ? await camera.capture() : new Blob(['tea-development-fixture']))
-      if (action === 'simulate') {
-        showPicking(simulateTeaPicking())
-        return
-      }
       if (simulated) {
         showPicking(null,photo)
         return
@@ -169,6 +178,7 @@ function capturePage() {
   }
   view.addEventListener('click', captureAction)
   album.addEventListener('change', selectPhoto)
+  void openPreview()
   function showPicking(recognition, photo) {
     confirmation?.remove()
     if (photoUrl) URL.revokeObjectURL(photoUrl)
@@ -184,7 +194,7 @@ function capturePage() {
     confirmation.innerHTML = `<h2 id="tea-picking-result-title">${manual ? '确认芽叶形态' : '发现茶青！'}</h2>
       <img src="${photoUrl ?? './art/demo/tea_shoot_demo.webp'}" alt="${photo ? '本次采集照片' : '虚拟茶青'}">
       ${manual ? `<p>自动识别暂不可用，请对照照片确认。</p><label>芽叶形态 <select required><option value="">请选择</option>${options}</select></label>`
-      : `<p>${recognition.label}</p>${recognition.mode === 'simulation' ? '<p class="tea-tag">模拟采摘</p>' : development ? '<p class="tea-tag">开发测试标签</p>' : ''}`}
+      : `<p>${recognition.label}</p>${development ? '<p class="tea-tag">开发测试标签</p>' : ''}`}
       <div class="tea-claim-grade">${teaArt('leaves/fresh','')}<p class="tea-picking-grade">${recognition ? recognition.grade + '茶青 ×' + recognition.freshLeaves : ''}</p></div>
       <div class="tea-actions"><button type="button" class="tea-button" id="tea-collect-leaves" ${manual ? 'disabled' : ''}>领取茶青</button><button type="button" class="tea-button" id="tea-retake">重新采集</button></div>`
     view.append(confirmation)
@@ -221,7 +231,7 @@ function workPage(id, heading, instruction, prop, controls) {
     <div class="tea-stage-panel">
       <div class="tea-meter-group" id="tea-meters"></div>
       <p id="tea-readout" role="status"></p>
-      ${id==='rolling' ? `<div class="tea-leaf-comparison">${teaArt('leaves/fixed')}<span aria-hidden="true">→</span>${teaArt('leaves/rolled')}</div>` : ''}
+      ${id==='rolling' ? `<div class="tea-leaf-comparison">${teaArt('leaves/rolling-reference')}<span aria-hidden="true">→</span>${teaArt('leaves/rolled-reference')}</div>` : ''}
     </div>
     <div class="tea-actions tea-dock">${controls}</div>`)
 }
@@ -296,9 +306,11 @@ function fixation() {
   panel.insertAdjacentHTML('afterend',`<div class="tea-fresh-basket">${teaArt('props/kneading_tray')}${teaArt('leaves/fresh')}<strong>${run.recognition.grade}茶青 ×${run.recognition.freshLeaves}</strong></div>`)
   const fresh=view.querySelector('.tea-fresh-basket')
   surface.insertAdjacentHTML('beforeend',`<span class="tea-swipe-arrow" aria-hidden="true" hidden>⟷</span>
+    <div class="tea-spatula" hidden>${teaArt('props/spatula','木锅铲')}</div>
     <div class="tea-pour" hidden>${Array.from({length:6},(_,i)=>teaArt('leaves/single_leaf','','tea-pour-leaf').replace('<img ',`<img style="--i:${i}" `)).join('')}</div>`)
   const cue=surface.querySelector('.tea-swipe-arrow')
   const pour=surface.querySelector('.tea-pour')
+  const spatula=surface.querySelector('.tea-spatula')
   let loaded=false
   let pouring
   let loadMessage=''
@@ -320,14 +332,33 @@ function fixation() {
     loaded=true
     document.body.dataset.phase='stir'
     title.innerHTML=teaArt('titles/wok','杀青·翻炒')
-    hint.textContent='左右滑动锅内茶叶，保持均匀翻炒。'
+    hint.textContent='拖动锅铲左右翻炒，保持节奏。'
     gauge.closest('.tea-heat-gauge').hidden=true
-    leaf.hidden=cue.hidden=meters.hidden=finish.hidden=false
+    leaf.hidden=cue.hidden=meters.hidden=finish.hidden=spatula.hidden=false
     pour.hidden=load.hidden=fresh.hidden=true
     tick()
   }
-  trackHorizontal((delta,t)=>{
+  let stirPoint
+  setTrack((x,y,t,type)=>{
     if (!loaded) return
+    const width=surface.clientWidth
+    const height=surface.clientHeight
+    if (type==='pointerdown') {
+      if (y<=height*.13) stirPoint=x
+      return
+    }
+    if (type!=='pointermove') {
+      stirPoint=undefined
+      spatula.style.removeProperty('--spatula-x')
+      spatula.style.removeProperty('--spatula-y')
+      return
+    }
+    if (stirPoint===undefined) return
+    const delta=x-stirPoint
+    spatula.style.setProperty('--spatula-x',Math.max(-width*.37,Math.min(width*.25,x))+'px')
+    spatula.style.setProperty('--spatula-y',Math.max(-height*.24,Math.min(height*.19,y))+'px')
+    if (Math.abs(delta)<24 || Math.abs(x)>width*.48 || y>height*.18) return
+    stirPoint=x
     pan.stir(t,Math.min(1,Math.abs(delta)/32))
     tuckLeaves(Math.sign(delta)*13)
     tick()
@@ -350,20 +381,6 @@ function fixation() {
   cleanup=()=>{clearTimeout(pouring);stop()}
   tick()
 }
-function trackHorizontal(swipe) {
-  let point
-  setTrack((x,y,t,type)=>{
-    if (type==='pointerdown') { point={x,y}; return }
-    if (type!=='pointermove') { point=undefined; return }
-    if (!point) return
-    const delta=x-point.x
-    if (Math.abs(y-point.y)>Math.max(24,Math.abs(delta))) { point={x,y}; return }
-    if (Math.abs(delta)<24) return
-    point={x,y}
-    swipe(delta,t)
-  })
-}
-
 function rolling() {
   workPage('rolling','揉捻成形','在茶叶上自由滑动，轻轻揉捻。','board',buttons('完成揉捻','finish','disabled'))
   const surface = view.querySelector('#tea-tool')
@@ -395,10 +412,13 @@ function rolling() {
 }
 
 function roasting() {
-  workPage('roasting','烘焙提香','左右滑动翻动茶叶，烘焙温度自动调节。','basket',buttons('出笼','finish','disabled'))
+  workPage('roasting','烘焙提香','滑动颠一下簸箕，让茶叶均匀受热。','basket',buttons('出笼','finish','disabled'))
   const finish = view.querySelector('[data-action="finish"]')
   const leaf=view.querySelector('#tea-leaves')
-  view.querySelector('.tea-tool').insertAdjacentHTML('beforeend','<output class="tea-basket-temperature" aria-label="当前温度"></output>')
+  const surface=view.querySelector('.tea-tool')
+  surface.insertAdjacentHTML('beforeend','<div class="tea-coal-glow" aria-hidden="true"></div><output class="tea-basket-temperature" aria-label="当前温度"></output>')
+  const basket=surface.querySelector('img:first-child')
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
   const temperature=view.querySelector('.tea-basket-temperature')
   const oven = createRoasting(performance.now(), {automatic:true})
   function tick() {
@@ -407,10 +427,28 @@ function roasting() {
     temperature.value='当前温度 '+current.temperature+'°C'
     const image='./art/leaves/'+(current.dryness>=.84?'finished':current.dryness>=.35?'half_dried':'rolled')+'.webp'
     if (leaf.getAttribute('src')!==image) leaf.src=image
-    finish.disabled = current.progress < 1 && current.phase === 'under'
-    readout((current.phase === 'over' ? '烘焙过度' : current.phase === 'ready' ? '可以出笼' : current.needsTurn ? '左右滑动翻叶' : '正在烘焙'))
+    surface.style.setProperty('--roast-heat',current.heatGlow)
+    surface.classList.toggle('tea-overheated',current.overheated)
+    finish.disabled=current.progress<1
+    readout(current.progress>=1 ? '茶香渐浓，可以出笼！' : current.overheated ? '茶叶底部发红，快颠一下簸箕！' : current.needsTurn ? '滑动颠一下簸箕' : '正在均匀烘焙')
   }
-  trackHorizontal((delta,t)=>{ oven.turn(t); tuckLeaves(Math.sign(delta)*12); tick() })
+  let origin
+  setTrack((x,y,t,type)=>{
+    if (type==='pointerdown') { origin={x,y}; return }
+    if (type!=='pointermove') { origin=undefined; return }
+    if (!origin) return
+    const dx=x-origin.x
+    const dy=y-origin.y
+    if (Math.max(Math.abs(dx),-dy)<32) return
+    origin={x,y}
+    if (!oven.turn(t)) return
+    const direction=Math.sign(dx) || 1
+    if (!reducedMotion.matches) {
+      basket.animate([{transform:'none'},{transform:`translateY(-8px) rotate(${direction*6}deg)`},{transform:'none'}],{duration:330,easing:'ease-out'})
+      tuckLeaves(direction*12)
+    }
+    tick()
+  })
   onActions(action => {
     if (action !== 'finish' || finish.disabled) return
     run.roasting = oven.advance(performance.now()).quality

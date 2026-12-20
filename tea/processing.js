@@ -210,7 +210,8 @@ export function createRoasting(now, { automatic = false } = {}) {
   let time = now
   let temperature = 42
   let fire = .4
-  let lastTurned = now
+  let lastTurned = automatic ? undefined : now
+  let idleHeat = 0
   let dryness = 0
   let aroma = 0
   let damage = 0
@@ -221,26 +222,34 @@ export function createRoasting(now, { automatic = false } = {}) {
   }
 
   function advance(t) {
-    const end = Math.min(t, now + roastedSeconds * 1000)
-    while (timeStep(time, end)) {
+    const end = automatic ? t : Math.min(t, now + roastedSeconds * 1000)
+    if (automatic && Number.isFinite(end)) time = Math.max(time,end - 30000)
+    while (timeStep(time, end) && (!automatic || dryness < 1)) {
       const next = Math.min(end, time + 100)
       const dt = timeStep(time, next)
-      const target = automatic ? 76 + 8 * Math.sin(timeStep(now, next) / 8) : 39 + fire * 94
+      const idle = timeStep(lastTurned ?? now,next)
+      const missedTurn = automatic && idle >= 6
+      idleHeat = automatic ? clamp((idle - 5) / 4) : 0
+      const target = automatic ? 80 + 6 * Math.sin(timeStep(now, next) / 9) + 28 * idleHeat : 39 + fire * 94
       temperature = lerp(temperature, target, 1 - Math.exp(-dt / 4))
       const turnover = clamp(1 - Math.max(0, timeStep(lastTurned, next) - 4) / 11)
-      dryness += dt * clamp((temperature - 43) / 43, 1.65) * (.55 + .45 * turnover) / 24
-      if (canBuildAroma(turnover)) aroma += dt * turnover / 17
-      if (temperature > 103 || dryness > 1.12) damage += dt * (.018 + .03 * (1 - turnover))
+      if (!automatic || (lastTurned !== undefined && !missedTurn && dryness < 1)) dryness += dt * clamp((temperature - 43) / 43, 1.65) * (.55 + .45 * turnover) / 24
+      if ((!automatic || (lastTurned !== undefined && !missedTurn && dryness < 1)) && canBuildAroma(turnover)) aroma += dt * turnover / 17
+      if (automatic && dryness < 1 && missedTurn) damage = Math.min(.45,damage + dt * idleHeat * .017)
+      if (!automatic && (temperature > 103 || dryness > 1.12)) damage += dt * (.018 + .03 * (1 - turnover))
       time = next
     }
+    if (automatic) dryness=clamp(dryness)
     return {
       temperature: Math.round(temperature),
       heat: (!automatic && fire > (roastingRange.max - 39) / 94) || temperature > roastingRange.max ? 'high'
         : !automatic && fire < (roastingRange.min - 39) / 94 ? 'low' : temperature < roastingRange.min ? 'warming' : 'ideal',
-      needsTurn: timeStep(lastTurned, time) >= 5,
+      needsTurn: lastTurned === undefined || timeStep(lastTurned, time) >= 5,
+      overheated: automatic && idleHeat >= .3 && dryness < 1,
+      heatGlow: dryness < 1 ? idleHeat : 0,
       aromaRising: time < now + roastedSeconds * 1000 && aroma < 1
         && canBuildAroma(clamp(1 - Math.max(0, timeStep(lastTurned, time) - 4) / 11)),
-      dryness: clamp(dryness), aroma: clamp(aroma), progress: clamp(timeStep(now, time) / roastedSeconds),
+      dryness: clamp(dryness), aroma: clamp(aroma), progress: automatic ? clamp(dryness) : clamp(timeStep(now, time) / roastedSeconds),
       phase: dryness < .84 ? 'under' : dryness > 1.12 || damage > .13 ? 'over' : 'ready',
       quality: score(.57 * clamp(1 - Math.abs(1 - dryness)) + .43 * clamp(aroma) - .65 * damage)
     }
@@ -254,7 +263,11 @@ export function createRoasting(now, { automatic = false } = {}) {
     },
     turn(t) {
       const state = advance(t)
-      if (state.progress < 1 && timeStep(lastTurned, time) >= 2.5) lastTurned = time
+      if (state.progress < 1 && (lastTurned === undefined || timeStep(lastTurned,time) >= 2.5)) {
+        lastTurned=time
+        if (automatic) { idleHeat=0; return true }
+      }
+      if (automatic) return false
       return state
     }
   }

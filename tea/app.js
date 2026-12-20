@@ -80,6 +80,7 @@ function capturePage() {
   const unconfigured = recognizer.mode === 'unconfigured'
   const developmentNote = development ? '<p class="tea-tag">开发测试 · 使用样例标签，结果不计入正式收藏</p>' : ''
   page('capture','采集茶青',`<div class="tea-camera"><video muted playsinline></video>
+      <img class="tea-camera-snapshot" alt="本次采集照片" hidden>
       <div class="tea-viewfinder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     </div>
     <div class="tea-capture-status"><p class="tea-camera-hint">将茶树嫩芽置于取景框内</p>
@@ -98,6 +99,9 @@ function capturePage() {
   const controller = new AbortController()
   const album = view.querySelector('#tea-album')
   const cameraFrame = view.querySelector('.tea-camera')
+  const snapshot = cameraFrame.querySelector('.tea-camera-snapshot')
+  const hint = view.querySelector('.tea-camera-hint')
+  const controls = view.querySelector('.tea-capture-actions')
   let busy = false
   let opening = false
   let ready = false
@@ -110,7 +114,7 @@ function capturePage() {
     const seconds = Math.ceil(remainingMs / 1000)
     clock.textContent = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':')
     shutter.disabled = !open || busy || opening
-    if (!open) status.textContent = '本次采摘窗口已结束。'
+    if (!open && !photoUrl) status.textContent = '本次采摘窗口已结束。'
   }
   updateWindow()
   const timer = setInterval(updateWindow, 500)
@@ -132,6 +136,29 @@ function capturePage() {
     view.removeEventListener('click', captureAction)
     album.removeEventListener('change', selectPhoto)
     document.removeEventListener('visibilitychange', onVisibility)
+  }
+  function freezePhoto(photo) {
+    if (photoUrl) URL.revokeObjectURL(photoUrl)
+    photoUrl=URL.createObjectURL(photo)
+    snapshot.src=photoUrl
+    snapshot.hidden=false
+    cameraFrame.classList.add('camera-frozen')
+    cameraFrame.classList.remove('camera-live')
+    controls.hidden=true
+    hint.textContent='照片已就绪，可以放下手机'
+    ready=false
+    camera.close()
+  }
+  function resumePreview() {
+    if (controller.signal.aborted) return
+    if (photoUrl) URL.revokeObjectURL(photoUrl)
+    photoUrl=undefined
+    snapshot.removeAttribute('src')
+    snapshot.hidden=true
+    cameraFrame.classList.remove('camera-frozen')
+    controls.hidden=false
+    hint.textContent='将茶树嫩芽置于取景框内'
+    void openPreview()
   }
   function captureAction(event) {
     const action = event.target.closest('button')?.dataset.action
@@ -179,6 +206,8 @@ function capturePage() {
     let photo
     try {
       photo = selectedPhoto ?? (action === 'shot' ? await camera.capture(cameraFrame.querySelector('.tea-viewfinder')) : new Blob(['tea-development-fixture']))
+      if (controller.signal.aborted) return
+      if (action!=='fixture') freezePhoto(photo)
       if (unconfigured) {
         showPicking(null,photo)
         return
@@ -206,8 +235,6 @@ function capturePage() {
   void openPreview()
   function showPicking(recognition, photo, reason='自动识别暂未配置，请对照照片确认。') {
     confirmation?.remove()
-    if (photoUrl) URL.revokeObjectURL(photoUrl)
-    photoUrl = photo ? URL.createObjectURL(photo) : undefined
     const manual = recognition === null
     const discovery=recognition?.outcome==='guide'
     const rejected=['reject','retry'].includes(recognition?.outcome)
@@ -265,6 +292,7 @@ function capturePage() {
       fixation()
     })
     confirmation.querySelector('#tea-retake').addEventListener('click',()=>confirmation.close())
+    confirmation.addEventListener('close',resumePreview,{once:true})
     confirmation.showModal()
   }
 }

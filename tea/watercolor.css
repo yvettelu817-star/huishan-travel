@@ -207,3 +207,12 @@ body[data-screen="rolling"] .tea-leaf-cluster {
 .tea-overheated .tea-roasting-sieve .tea-leaf-cluster {
   filter:sepia(.55) saturate(1.5) drop-shadow(0 4px 4px #d84324b0);
 }
+
+
+/* Show the captured still while the camera is released during recognition. */
+body[data-screen="capture"] #tea-view .tea-camera.camera-frozen { background:#18261d; }
+body[data-screen="capture"] #tea-view .camera-frozen :is(video,.tea-viewfinder) { display:none; }
+.tea-camera-snapshot { position:absolute; inset:12% 5% 29%; width:90%; height:59%; object-fit:contain; }
+body[data-screen="capture"] #tea-view:has(.camera-frozen) #tea-status {
+  margin-top:.5em; font-size:min(4.4cqw,2.35cqh); font-weight:700;
+}

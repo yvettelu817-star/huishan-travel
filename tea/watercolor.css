@@ -39,9 +39,7 @@ body:is([data-screen="fixation"],[data-screen="rolling"],[data-screen="roasting"
   position:absolute; z-index:1; margin:0; left:23%; width:54%; height:38%; top:7%; object-fit:contain; pointer-events:none;
 }
 body[data-screen="rolling"] #tea-tool { inset:35% 7% auto; height:25%; }
-body[data-screen="rolling"] #tea-tool #tea-leaves { top:28%; left:20%; width:60%; }
 body[data-screen="roasting"] #tea-tool { inset:34% 11% auto; height:27%; }
-body[data-screen="roasting"] #tea-tool #tea-leaves { top:9%; }
 .tea-basket-temperature { position:absolute; bottom:99%; right:0; white-space:nowrap; padding:.25em .65em; border-radius:2em; color:#ab5420; background:#fff9e3; font-weight:800; font-size:min(3.7cqw,1.9cqh); }
 .tea-swipe-arrow { z-index:2; position:absolute; left:38%; top:19%; color:#fffde9; opacity:.75; font:bold min(12cqw,5.8cqh)/1 system-ui; text-shadow:0 1px 5px #537232; pointer-events:none; }
 .tea-swipe-arrow.is-beat { opacity:1; scale:1.16; }
@@ -175,8 +173,37 @@ body:is([data-screen="fixation"],[data-screen="rolling"],[data-screen="roasting"
 .tea-spatula img { width:100%; height:100%; object-fit:contain; }
 body[data-phase="stir"] .tea-swipe-arrow { top:23%; left:29%; font-size:min(9cqw,4.1cqh); }
 .tea-leaf-comparison img { padding:0 2%; background:radial-gradient(ellipse,#e5edc79c 30%,transparent 73%); }
-body[data-screen="rolling"] #tea-tool #tea-leaves[data-phase="formed"] { left:18%; width:64%; }
 .tea-coal-glow { position:absolute; inset:33% 19% auto; height:23%; pointer-events:none; opacity:var(--roast-heat,0); background:radial-gradient(ellipse,#ee4523a6 10%,#fb583566 48%,transparent 73%); z-index:0; }
-body[data-screen="roasting"] #tea-tool #tea-leaves { filter:drop-shadow(0 6px 5px rgb(226 48 23 / var(--roast-heat,0))); }
-body[data-screen="roasting"] .tea-overheated #tea-leaves { filter:sepia(.6) saturate(1.55) drop-shadow(0 6px 6px #e7331dab); }
 body[data-screen="roasting"]:has(.tea-overheated) .tea-stage-panel #tea-readout { color:#a83222; font-weight:800; }
+
+body:is([data-screen="fixation"],[data-screen="rolling"]) .tea-app .tea-header h1 {
+  height:auto; display:block; background:none;
+}
+body[data-screen="fixation"] .tea-header h1::before {
+  content:""; position:absolute; inset:62% 6% -21%; z-index:-1;
+  background:radial-gradient(ellipse,#d3e9c8bd 15%,#e5f1d8a0 47%,transparent 75%);
+}
+.tea-spatula img { transform:rotate(180deg); }
+.tea-leaf-comparison img { background:none; }
+.tea-leaf-cluster { position:absolute; pointer-events:none; z-index:1; }
+body[data-screen="rolling"] .tea-leaf-cluster {
+  inset:29% 24% 33%; translate:var(--roll-x,0) var(--roll-y,0); transition:translate .12s ease-out;
+}
+.tea-leaf-cluster span { position:absolute; left:var(--leaf-x); top:var(--leaf-y); width:39%; translate:-50% -50%; rotate:var(--leaf-angle); }
+.tea-leaf-cluster span img { width:100%; height:auto; display:block; }
+.tea-leaf-cluster .tea-twisted-leaf img { scale:1.03 1.13; }
+#tea-tool .tea-roasting-sieve { position:absolute; inset:0; transform-origin:50% 32%; pointer-events:none; }
+.tea-roasting-sieve > img { display:block; width:100%; height:100%; object-fit:contain; }
+.tea-roasting-sieve .tea-leaf-cluster {
+  inset:10% 20% 55%; --dryness:0;
+  filter:hue-rotate(calc(-27deg * var(--dryness))) saturate(calc(1 - .37 * var(--dryness))) brightness(calc(1 - .19 * var(--dryness)));
+}
+.tea-roasting-sieve .tea-leaf-cluster span {
+  transform:scale(calc(1 - .13 * var(--dryness)),calc(1 - .26 * var(--dryness)));
+  transition:transform .22s ease-out;
+}
+.tea-roasting-sieve .tea-leaf-cluster[data-dry="half-dried"] { inset:9% 17% 54%; }
+.tea-roasting-sieve .tea-leaf-cluster[data-dry="dried"] { inset:8% 14% 53%; }
+.tea-overheated .tea-roasting-sieve .tea-leaf-cluster {
+  filter:sepia(.55) saturate(1.5) drop-shadow(0 4px 4px #d84324b0);
+}

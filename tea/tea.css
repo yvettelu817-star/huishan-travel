@@ -241,7 +241,7 @@ body:is([data-screen="capture"],[data-screen="fixation"],[data-screen="rolling"]
 }
 body:is([data-screen="capture"],[data-screen="fixation"],[data-screen="rolling"]) .tea-header h1 {
   display:grid; place-items:center; width:min(65cqw,32cqh); height:clamp(46px,9cqh,80px);
-  background:url('./cover/start.webp') center / contain no-repeat; color:#215426;
+  color:#215426;
   font:900 clamp(20px,6cqw,30px)/1 "Kaiti SC",KaiTi,"Songti SC",serif;
 }
 body:is([data-screen="capture"],[data-screen="fixation"],[data-screen="rolling"]) #tea-view {

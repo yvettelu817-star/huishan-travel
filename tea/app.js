@@ -1,6 +1,6 @@
-import { confirmTeaShape, createPickingWindow, createTeaCamera, createTeaRecognizer } from './camera.js?v=tea-toss'
-import { createFixation, createFreeRolling, createRoasting, fixationRange, gradeBatch } from './processing.js?v=tea-toss'
-import { openTeaRecords, saveTeaBatch } from './records.js?v=tea-toss'
+import { confirmTeaShape, createPickingWindow, createTeaCamera, createTeaRecognizer } from './camera.js?v=tea-leaf-layers'
+import { createFixation, createFreeRolling, createRoasting, fixationRange, gradeBatch } from './processing.js?v=tea-leaf-layers'
+import { openTeaRecords, saveTeaBatch } from './records.js?v=tea-leaf-layers'
 
 const viewport=window.visualViewport
 const standalone=matchMedia('(display-mode: standalone)')
@@ -25,10 +25,19 @@ const back = document.querySelector('#tea-back')
 const buttons = (label, action, extra = '') => `<button type="button" class="tea-button" data-action="${action}" ${extra}>${label}</button>`
 const asset = name => '../assets/' + name
 
-const teaArt = (name,alt='',className='') => `<img class="${className}" src="./art/${name}.webp${name.startsWith("titles/") ? "?v=tea-toss-art" : ""}" alt="${alt}">`
-const props = { pan:'props/reference_wok', board:'props/kneading_tray', basket:'props/roasting_basket' }
-const stageLeaves = { fixation:'fresh', rolling:'fixed', roasting:'rolled' }
-const rollingLeaves = { loose:'fixed', curled:'rolling-reference', formed:'rolled-reference' }
+const teaArt = (name,alt='',className='') => `<img class="${className}" src="./art/${name}.webp${(name.startsWith("titles/") || name.startsWith("leaves/")) ? "?v=tea-leaf-layers" : ""}" alt="${alt}">`
+const props = { pan:'props/reference_wok', board:'props/kneading_tray', basket:'props/roasting-stand' }
+const leafLayout = [
+  [15,25,-25],[36,17,13],[59,24,-18],[81,31,15],
+  [20,49,16],[42,40,-21],[62,51,9],[81,59,-16],
+  [32,70,-26],[55,77,17],[71,75,-7],[13,66,26]
+]
+function leafCluster(twisted) {
+  return `<div class="tea-leaf-cluster" aria-hidden="true">${leafLayout.map(([x,y,angle],i)=>
+    `<span style="--leaf-x:${x}%;--leaf-y:${y}%;--leaf-angle:${angle}deg;--leaf-i:${i}">${teaArt('leaves/'+(twisted ? 'twisted-leaf' : 'single_leaf'))}</span>`
+  ).join('')}</div>`
+}
+
 const packages = { '特级':'special', '一级':'first', '二级':'second' }
 const artTitles = { home:'home', fixation:'heat', rolling:'rolling', roasting:'roasting', result:'result' }
 const development = new URLSearchParams(location.search).get('mode') === 'development'
@@ -225,8 +234,9 @@ function capturePage() {
 function workPage(id, heading, instruction, prop, controls) {
   page(id,heading,`<p class="tea-stage-hint">${instruction}</p>
     <div class="tea-tool" id="tea-tool">${teaArt(props[prop])}
-      ${teaArt('leaves/'+stageLeaves[id],'','tea-leaves').replace('<img ','<img id="tea-leaves" ')}
-      ${id==='roasting' ? '<span class="tea-swipe-arrow" aria-hidden="true">⟷</span>' : ''}
+      ${id==='fixation' ? '<img id="tea-leaves" class="tea-leaves" src="./art/leaves/fresh.webp" alt="">' :
+        id==='rolling' ? leafCluster(false) :
+          `<div class="tea-roasting-sieve">${teaArt('props/roasting-sieve')}${leafCluster(true)}</div><span class="tea-swipe-arrow" aria-hidden="true">⟷</span>`}
     </div>
     <div class="tea-stage-panel">
       <div class="tea-meter-group" id="tea-meters"></div>
@@ -385,12 +395,20 @@ function rolling() {
   workPage('rolling','揉捻成形','在茶叶上自由滑动，轻轻揉捻。','board',buttons('完成揉捻','finish','disabled'))
   const surface = view.querySelector('#tea-tool')
   const pipe = createFreeRolling(Math.max(450, surface.clientWidth * 3.5))
-  const leaf = view.querySelector('#tea-leaves')
+  const leaf = surface.querySelector('.tea-leaf-cluster')
+  const sprouts = [...leaf.querySelectorAll('img')]
   const finish = view.querySelector('[data-action="finish"]')
+  const twisted = new Image()
+  const twistedSource = './art/leaves/twisted-leaf.webp?v=tea-leaf-layers'
+  twisted.src = twistedSource
+  let formed = 0
   function show(current) {
-    const image = './art/leaves/'+rollingLeaves[current.phase]+'.webp'
-    if (leaf.getAttribute('src') !== image) leaf.src = image
-    leaf.dataset.phase = current.phase
+    const count = Math.floor(current.progress * sprouts.length)
+    while (formed < count) {
+      sprouts[formed].src = twistedSource
+      sprouts[formed].parentElement.classList.add('tea-twisted-leaf')
+      formed++
+    }
     meterRows([['揉捻成形',current.progress]])
     readout(current.progress===1 ? '茶叶已成形' : '揉捻进行中！')
     finish.disabled = current.progress < 1
@@ -414,10 +432,10 @@ function rolling() {
 function roasting() {
   workPage('roasting','烘焙提香','滑动颠一下簸箕，让茶叶均匀受热。','basket',buttons('出笼','finish','disabled'))
   const finish = view.querySelector('[data-action="finish"]')
-  const leaf=view.querySelector('#tea-leaves')
   const surface=view.querySelector('.tea-tool')
   surface.insertAdjacentHTML('beforeend','<div class="tea-coal-glow" aria-hidden="true"></div><output class="tea-basket-temperature" aria-label="当前温度"></output>')
-  const basket=surface.querySelector('img:first-child')
+  const sieve=surface.querySelector('.tea-roasting-sieve')
+  const leaf=sieve.querySelector('.tea-leaf-cluster')
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
   const temperature=view.querySelector('.tea-basket-temperature')
   const oven = createRoasting(performance.now(), {automatic:true})
@@ -425,8 +443,9 @@ function roasting() {
     const current = oven.advance(performance.now())
     meterRows([['烘焙进度',current.progress]])
     temperature.value='当前温度 '+current.temperature+'°C'
-    const image='./art/leaves/'+(current.dryness>=.84?'finished':current.dryness>=.35?'half_dried':'rolled')+'.webp'
-    if (leaf.getAttribute('src')!==image) leaf.src=image
+    const dry = current.dryness
+    leaf.style.setProperty('--dryness',dry.toFixed(2))
+    leaf.dataset.dry = dry>=.84 ? 'dried' : dry>=.35 ? 'half-dried' : 'fresh'
     surface.style.setProperty('--roast-heat',current.heatGlow)
     surface.classList.toggle('tea-overheated',current.overheated)
     finish.disabled=current.progress<1
@@ -444,8 +463,8 @@ function roasting() {
     if (!oven.turn(t)) return
     const direction=Math.sign(dx) || 1
     if (!reducedMotion.matches) {
-      basket.animate([{transform:'none'},{transform:`translateY(-8px) rotate(${direction*6}deg)`},{transform:'none'}],{duration:330,easing:'ease-out'})
-      tuckLeaves(direction*12)
+      sieve.animate([{transform:'none'},{transform:`translateY(-8px) rotate(${direction*6}deg)`},{transform:'none'}],{duration:330,easing:'ease-out'})
+      leaf.animate([{transform:'none'},{transform:'translateY(-8px) scale(1.07)'},{transform:'none'}],{duration:300,easing:'ease-out'})
     }
     tick()
   })

@@ -1,5 +1,6 @@
+import { corners, validCorners, rectify } from './perspective.js?v=trace-outline'
 import { readStops, writeStop } from '../journey-data.js'
-import { signature, extractPattern, identify } from './extract.js?v=subject-lines'
+import { signature, extractPattern, identify } from './extract.js?v=trace-outline'
 import { openCamera, stopCamera, capturePhoto } from '../pine-diary/camera.js'
 import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=photo-pattern'
 import { collection } from './storage.js?v=new-round'
@@ -183,13 +184,45 @@ async function preparePhoto(original,token,crop={left:0,right:0,top:0,bottom:0})
 }
 
 function editPhoto(photo) {
-  screen('crop','裁剪纹样',`<p class="print-hint">保留一个完整纹样，尽量裁掉周围建筑和阴影。</p>
-    <canvas id="crop-preview" aria-label="裁剪预览"></canvas>
+  screen('crop','裁剪纹样',`<p class="print-hint">拖动四个角贴合纹样所在平面。只框住一个纹样，裁掉箭头、边框及相邻图案。</p>
+    <div class="perspective-preview"><canvas id="crop-preview" aria-label="裁剪预览"></canvas>
+      <svg id="crop-guide" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon/></svg>
+      ${['左上','右上','右下','左下'].map((label,i)=>`<button class="crop-corner" type="button" aria-label="移动${label}角" data-corner="${i}"></button>`).join('')}
+    </div>
     <div class="crop-controls">${Object.entries({left:'裁掉左侧',right:'裁掉右侧',top:'裁掉上方',bottom:'裁掉下方'}).map(([edge,label])=>
       `<label>${label}<input id="crop-${edge}" type="range" min="0" max="80" value="${photo.crop[edge]}"></label>`).join('')}</div>
     ${actions(button('rotate','旋转 90°'),button('crop-accept','确认并提取','primary'))}`,camera)
   const preview=byId('crop-preview')
   const {image}=photo
+  photo.corners ??= corners.map(point=>[...point])
+  const guide=byId('crop-guide')
+  const handles=[...root.querySelectorAll('.crop-corner')]
+  function drawCorners() {
+    guide.querySelector('polygon').setAttribute('points',photo.corners.map(([x,y])=>`${x*100},${y*100}`).join(' '))
+    handles.forEach((handle,i)=>{
+      handle.style.left=photo.corners[i][0]*100+'%'
+      handle.style.top=photo.corners[i][1]*100+'%'
+    })
+  }
+  function moveCorner(i,x,y) {
+    const clamp=n=>Math.max(0,Math.min(1,n))
+    const updated=photo.corners.map((point,index)=>index===i?[clamp(x),clamp(y)]:point)
+    if(validCorners(updated)) { photo.corners=updated; drawCorners() }
+  }
+  handles.forEach((handle,i)=>{
+    handle.addEventListener('pointerdown',event=>handle.setPointerCapture(event.pointerId))
+    handle.addEventListener('pointermove',event=>{
+      if(!handle.hasPointerCapture(event.pointerId)) return
+      const rect=guide.getBoundingClientRect()
+      moveCorner(i,(event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height)
+    })
+    handle.addEventListener('keydown',event=>{
+      const offset={ArrowLeft:[-.01,0],ArrowRight:[.01,0],ArrowUp:[0,-.01],ArrowDown:[0,.01]}[event.key]
+      if(!offset)return
+      event.preventDefault()
+      moveCorner(i,photo.corners[i][0]+offset[0],photo.corners[i][1]+offset[1])
+    })
+  })
   const rotated=document.createElement('canvas')
   function redraw() {
     const turn=photo.rotation%2
@@ -203,6 +236,7 @@ function editPhoto(photo) {
     const {left,right,top,bottom}=photo.crop
     preview.width=Math.max(1,Math.round(rotated.width*(100-left-right)/100))
     preview.height=Math.max(1,Math.round(rotated.height*(100-top-bottom)/100))
+    preview.style.width=Math.min(root.clientWidth-60,innerHeight*.40*preview.width/preview.height)+'px'
     preview.getContext('2d').drawImage(rotated,rotated.width*left/100,rotated.height*top/100,preview.width,preview.height,0,0,preview.width,preview.height)
   }
   for(const [edge,opposite] of Object.entries({left:'right',right:'left',top:'bottom',bottom:'top'})) {
@@ -215,13 +249,16 @@ function editPhoto(photo) {
   }
   on('rotate',()=>{
     photo.rotation=(photo.rotation+1)%4
+    photo.corners=[photo.corners[3],...photo.corners.slice(0,3)].map(([x,y])=>[1-y,x])
+    drawCorners()
     const {left,right,top,bottom}=photo.crop
     photo.crop={left:bottom,right:top,top:left,bottom:right}
     for(const edge of Object.keys(photo.crop)) byId('crop-'+edge).value=photo.crop[edge]
     redraw()
   })
-  on('crop-accept',()=>confirmPhoto(photo,preview,0))
+  on('crop-accept',()=>confirmPhoto(photo,rectify(preview,photo.corners),0))
   redraw()
+  drawCorners()
 }
 
 function confirmPhoto(photo,cropped,level) {
@@ -263,7 +300,7 @@ function confirmPhoto(photo,cropped,level) {
       linework.hidden=false
       byId('line-caption').textContent=title
       const needsReview=extracted.complexity==='complex' && level===0
-      byId('pattern-status').textContent=needsReview ? detailHint : '请核对主体轮廓。黑色部分会保留并印在纸上。'
+      byId('pattern-status').textContent=needsReview ? detailHint : '请核对线稿。可重新裁剪并拖动四角校正透视，黑色线条会印在纸上。'
       const card={id:'photo',title,photoDerived:true,pattern:{
         original:photo.original,cropped:cropped.toDataURL('image/png'),linework:extracted.linework,
         mask:extracted.mask,svg:extracted.svg,complexity:extracted.complexity,status:'extracted',category:match?.id??'custom'

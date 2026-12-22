@@ -114,21 +114,65 @@ export function signature(image) {
   return Uint8Array.from({length:GRID*GRID},(_,i)=>Number(pixels[i*4+3]>84))
 }
 
-// Encode contiguous ink runs as vector paths. This preserves mask holes exactly.
-function maskSvg(binary) {
-  const {width,height,data}=binary
-  const runs=[]
-  for(let y=0;y<height;y++) {
-    let start=-1
-    for(let x=0;x<=width;x++) {
-      const ink=x<width && data[(y*width+x)*4+3]
-      if(ink && start<0) start=x
-      if(ink || start<0) continue
-      runs.push(`M${start} ${y+.5}h${x-start}`)
-      start=-1
+// Thin foreground regions to one-pixel ridges while preserving loops and junctions.
+function thin(mask,w) {
+  const offsets=[-w,-w+1,1,w+1,w,w-1,-1,-w-1]
+  const neighbors=i=>offsets.map(n=>mask[i+n] || 0)
+  for(let iteration=0;iteration<32;iteration++) {
+    let changed=false
+    for(const second of [false,true]) {
+      const erase=[]
+      for(let i=w+1;i<mask.length-w-1;i++) {
+        if(!mask[i])continue
+        const p=neighbors(i)
+        const count=p.reduce((sum,on)=>sum+on,0)
+        if(count<2 || count>6)continue
+        let transitions=0
+        for(let j=0;j<8;j++) if(!p[j] && p[(j+1)%8]) transitions++
+        if(transitions!==1)continue
+        if(second ? p[0]*p[2]*p[6] || p[0]*p[4]*p[6] : p[0]*p[2]*p[4] || p[2]*p[4]*p[6])continue
+        erase.push(i)
+      }
+      for(const i of erase) mask[i]=0
+      changed ||= erase.length>0
     }
+    if(!changed)break
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"><path fill="none" stroke="black" d="${runs.join('')}"/></svg>`
+  return offsets
+}
+
+function trace(mask,w,level) {
+  const offsets=thin(mask,w)
+  const linked=i=>offsets.flatMap((offset,j)=>{
+    // Suppress diagonal shortcuts when an orthogonal edge already joins the pixels.
+    if(j%2 && (mask[i+offsets[j-1]] || mask[i+offsets[(j+1)%8]]))return []
+    return mask[i+offset]?[i+offset]:[]
+  })
+  const used=new Set(), paths=[]
+  const edge=(i,j)=>Math.min(i,j)*mask.length+Math.max(i,j)
+  function walk(start,next) {
+    const path=[start]
+    let i=start
+    while(!used.has(edge(i,next))) {
+      used.add(edge(i,next))
+      i=next
+      path.push(i)
+      const adjacent=linked(i)
+      if(adjacent.length!==2 || i===start)break
+      next=adjacent.find(j=>!used.has(edge(i,j)))
+      if(next===undefined)break
+    }
+    if(path.length<4+level*3 && (linked(start).length<2 || linked(i).length<2))return
+    paths.push(path)
+  }
+  // Open paths first, then any closed loops.
+  for(const open of [true,false]) for(let i=0;i<mask.length;i++) {
+    if(!mask[i])continue
+    const adjacent=linked(i)
+    if(open && adjacent.length===2)continue
+    for(const next of adjacent) if(!used.has(edge(i,next)))walk(i,next)
+  }
+  return paths
 }
 
 export function extractPattern(image, simplification=0) {
@@ -170,17 +214,38 @@ export function extractPattern(image, simplification=0) {
   candidates.sort((a,b)=>b.score-a.score)
   const best=candidates[0]
   if (!best) return null
-  const raw=canvas(w,h)
-  const pixels=raw.getContext('2d').createImageData(w,h)
-  best.mask.forEach((on,i)=>{if(on) pixels.data[i*4+3]=255})
-  raw.getContext('2d').putImageData(pixels,0,0)
+  const paths=trace(best.mask,w,simplification)
+  if(!paths.length)return null
   const mask=canvas(640,640)
   const output=mask.getContext('2d')
-  const ratio=550/Math.max(best.width,best.height)
-  output.drawImage(raw,(640-best.width*ratio)/2-best.left*ratio,(640-best.height*ratio)/2-best.top*ratio,w*ratio,h*ratio)
+  const ratio=540/Math.max(best.width,best.height)
+  const x0=(640-best.width*ratio)/2-best.left*ratio
+  const y0=(640-best.height*ratio)/2-best.top*ratio
+  const point=i=>[Math.round(x0+(i%w)*ratio),Math.round(y0+Math.floor(i/w)*ratio)]
+  const stroke=6+simplification
+  output.lineWidth=stroke
+  output.lineCap=output.lineJoin='round'
+  const commands=[]
+  for(const path of paths) {
+    const points=path.map(point)
+    output.beginPath()
+    output.moveTo(...points[0])
+    let d=`M${points[0].join(' ')}`
+    for(let i=1;i<points.length-1;i+=2) {
+      const [x,y]=points[i], [nx,ny]=points[i+1]
+      const end=[(x+nx)/2,(y+ny)/2]
+      output.quadraticCurveTo(x,y,...end)
+      d+=`Q${x} ${y} ${end.join(' ')}`
+    }
+    const last=points.at(-1)
+    output.lineTo(...last)
+    output.stroke()
+    commands.push(d+`L${last.join(' ')}`)
+  }
   const binary=output.getImageData(0,0,640,640)
-  for(let i=3;i<binary.data.length;i+=4) binary.data[i]=binary.data[i]>=105 ? 255 : 0
+  for(let i=3;i<binary.data.length;i+=4) binary.data[i]=binary.data[i]>=110?255:0
   output.putImageData(binary,0,0)
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path fill="none" stroke="black" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" d="${commands.join('')}"/></svg>`
   const linework=canvas(640,640)
   const lines=linework.getContext('2d')
   lines.fillStyle='#fff'
@@ -188,5 +253,5 @@ export function extractPattern(image, simplification=0) {
   lines.drawImage(mask,0,0)
   const density=best.area/(best.width*best.height)
   const complexity=best.count>16 || density>.58 ? 'complex' : best.count>6 || density>.36 ? 'medium' : 'simple'
-  return {mask:mask.toDataURL('image/png'),linework:linework.toDataURL('image/png'),signature:signature(mask),svg:maskSvg(binary),complexity}
+  return {mask:mask.toDataURL('image/png'),linework:linework.toDataURL('image/png'),signature:signature(mask),svg,complexity}
 }

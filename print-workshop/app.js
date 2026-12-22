@@ -1,5 +1,5 @@
 import { readStops, writeStop } from '../journey-data.js'
-import { signature, extractPattern, identify } from './extract.js?v=photo-pattern'
+import { signature, extractPattern, identify } from './extract.js?v=subject-lines'
 import { openCamera, stopCamera, capturePhoto } from '../pine-diary/camera.js'
 import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=photo-pattern'
 import { collection } from './storage.js?v=new-round'
@@ -249,7 +249,7 @@ function confirmPhoto(photo,cropped,level) {
       const extracted=extractPattern(cropped,level)
       if(!extracted) {
         byId('line-caption').textContent='未找到清晰完整的纹样'
-        byId('pattern-status').textContent=detailHint
+        byId('pattern-status').textContent='请点「重新裁剪」，只保留一个完整纹样。翻拍时可裁掉箭头、文字和相邻图案。'
         return
       }
       const match=cards.find(card=>card.id===identify(extracted.signature,references))

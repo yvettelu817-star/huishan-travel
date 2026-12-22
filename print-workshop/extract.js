@@ -35,7 +35,7 @@ export function identify(photo, references) {
     }
     return { id: reference.id, score: best }
   }).sort((a, b) => b.score - a.score)
-  return ranked[0]?.score >= .63 && ranked[0].score - (ranked[1]?.score ?? 0) >= .07 ? ranked[0].id : null
+  return ranked[0]?.score >= .76 && ranked[0].score - (ranked[1]?.score ?? 0) >= .1 ? ranked[0].id : null
 }
 
 // Segment coherent tonal structures at two scales after compensating for lighting.
@@ -43,45 +43,67 @@ function canvas(width, height) {
   return Object.assign(document.createElement('canvas'), {width, height})
 }
 
-function blurred(source, radius) {
-  const layer = canvas(source.width, source.height)
-  const ctx = layer.getContext('2d')
-  ctx.filter = `blur(${radius}px)`
-  ctx.drawImage(source,0,0)
-  return ctx.getImageData(0,0,layer.width,layer.height).data
+// Separable box average on luminance, including on browsers without canvas filters.
+function blurred(source,w,h,radius) {
+  const integral=new Float64Array((w+1)*(h+1))
+  const stride=w+1
+  for(let y=0;y<h;y++) {
+    let sum=0
+    for(let x=0;x<w;x++) {
+      sum+=source[y*w+x]
+      integral[(y+1)*stride+x+1]=sum+integral[y*stride+x+1]
+    }
+  }
+  return Float32Array.from(source,(_,i)=>{
+    const x=i%w,y=Math.floor(i/w)
+    const l=Math.max(0,x-radius),r=Math.min(w,x+radius+1)
+    const t=Math.max(0,y-radius),b=Math.min(h,y+radius+1)
+    return (integral[b*stride+r]-integral[b*stride+l]-integral[t*stride+r]+integral[t*stride+l])/((r-l)*(b-t))
+  })
 }
 
-function components(mask,w,h,minArea) {
-  const seen = new Uint8Array(mask.length)
-  const queue = new Int32Array(mask.length)
-  let count = 0, area = 0, left = w, right = -1, top = h, bottom = -1
-  for (let start=0;start<mask.length;start++) {
-    if (!mask[start] || seen[start]) continue
-    let length=1, x0=w, x1=0, y0=h, y1=0
+function components(mask,w,h,minArea,centered) {
+  const labels=new Int32Array(mask.length)
+  const queue=new Int32Array(mask.length)
+  const groups=[]
+  for(let start=0;start<mask.length;start++) {
+    if(!mask[start] || labels[start]) continue
+    const id=groups.length+1
+    let length=1, left=w, right=0, top=h, bottom=0
     queue[0]=start
-    seen[start]=1
-    for (let i=0;i<length;i++) {
-      const p=queue[i], x=p%w, y=Math.floor(p/w)
-      x0=Math.min(x0,x); x1=Math.max(x1,x)
-      y0=Math.min(y0,y); y1=Math.max(y1,y)
-      for (const q of [x>0?p-1:-1,x<w-1?p+1:-1,p-w,p+w]) {
-        if (!mask[q] || seen[q]) continue
-        seen[q]=1
+    labels[start]=id
+    for(let i=0;i<length;i++) {
+      const p=queue[i],x=p%w,y=Math.floor(p/w)
+      left=Math.min(left,x); right=Math.max(right,x)
+      top=Math.min(top,y); bottom=Math.max(bottom,y)
+      for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++) {
+        const xx=x+dx, yy=y+dy, q=yy*w+xx
+        if(xx<0 || xx>=w || !mask[q] || labels[q]) continue
+        labels[q]=id
         queue[length++]=q
       }
     }
-    const extent=Math.max(x1-x0,y1-y0)
-    const border=(x0<=4)+(y0<=4)+(x1>=w-5)+(y1>=h-5)
-    if (length<minArea || extent<11 || (border>=2 && length>mask.length*.34)) {
-      for (let i=0;i<length;i++) mask[queue[i]]=0
-      continue
-    }
-    count++
-    area+=length
-    left=Math.min(left,x0); right=Math.max(right,x1)
-    top=Math.min(top,y0); bottom=Math.max(bottom,y1)
+    const width=right-left+1,height=bottom-top+1
+    const touches=left<=3 || right>=w-4 || top<=3 || bottom>=h-4
+    const seam=Math.min(width,height)<.14*Math.max(width,height)
+    const valid=length>=minArea && Math.max(width,height)>=8 && length<mask.length*.34 &&
+      !(touches && (centered || seam)) && !(centered && seam && length<width*height*.48)
+    groups.push({id,length,left,right,top,bottom,width,height,valid})
   }
-  return {mask,count,area,left,top,width:right-left+1,height:bottom-top+1}
+  let selected=groups.filter(group=>group.valid)
+  if(centered && selected.length) {
+    const distance=g=>Math.hypot((g.left+g.right-w)/w,(g.top+g.bottom-h)/h)
+    const anchor=selected.reduce((a,b)=>a.length/(.18+distance(a))>b.length/(.18+distance(b))?a:b)
+    const pad=Math.max(5,Math.min(w,h)*.045)
+    selected=selected.filter(g=>g.left>=anchor.left-pad && g.right<=anchor.right+pad &&
+      g.top>=anchor.top-pad && g.bottom<=anchor.bottom+pad)
+  }
+  if(!selected.length) return null
+  const keep=new Set(selected.map(g=>g.id))
+  const left=Math.min(...selected.map(g=>g.left)),top=Math.min(...selected.map(g=>g.top))
+  const right=Math.max(...selected.map(g=>g.right)),bottom=Math.max(...selected.map(g=>g.bottom))
+  return {mask:Uint8Array.from(labels,id=>Number(keep.has(id))),count:selected.length,
+    area:selected.reduce((sum,g)=>sum+g.length,0),left,top,width:right-left+1,height:bottom-top+1}
 }
 
 export function signature(image) {
@@ -110,7 +132,7 @@ function maskSvg(binary) {
 }
 
 export function extractPattern(image, simplification=0) {
-  const scale=300/Math.max(image.width,image.height)
+  const scale=360/Math.max(image.width,image.height)
   const w=Math.round(image.width*scale), h=Math.round(image.height*scale)
   if (Math.min(w,h)<24) return null
   const input=canvas(w,h)
@@ -118,36 +140,36 @@ export function extractPattern(image, simplification=0) {
   ctx.fillStyle='#fff'
   ctx.fillRect(0,0,w,h)
   ctx.drawImage(image,0,0,w,h)
-  const fine=blurred(input,1.3+simplification*.65)
-  const structure=blurred(input,3+simplification*.8)
-  const lighting=blurred(input,15)
-  const luma=(rgb,i)=>.2126*rgb[i]+.7152*rgb[i+1]+.0722*rgb[i+2]
-  const score=(i,sign)=>sign*(luma(structure,i)-luma(lighting,i))
-  const candidates=[1,-1].map(sign=>{
+  const pixelsIn=ctx.getImageData(0,0,w,h).data
+  const gray=Float32Array.from({length:w*h},(_,i)=>.2126*pixelsIn[i*4]+.7152*pixelsIn[i*4+1]+.0722*pixelsIn[i*4+2])
+  const fine=blurred(gray,w,h,1+Math.floor(simplification/2))
+  const structure=blurred(fine,w,h,2+simplification)
+  const lighting=blurred(fine,w,h,Math.max(8,Math.round(Math.min(w,h)*.075)))
+  const candidates=[]
+  for(const mode of ['line','relief']) for(const sign of [-1,1]) {
+    if(mode==='line' && sign===1) continue
     const mask=new Uint8Array(w*h)
-    for (let y=4;y<h-4;y++) for (let x=4;x<w-4;x++) {
-      const i=y*w+x, p=i*4
-      if (score(p,sign)>5+simplification*1.7 &&
-          sign*(luma(fine,p)-luma(lighting,p))>8+simplification*2) mask[i]=1
+    for(let y=3;y<h-3;y++) for(let x=3;x<w-3;x++) {
+      const i=y*w+x
+      const narrow=sign*(fine[i]-lighting[i])
+      const broad=sign*(structure[i]-lighting[i])
+      if(mode==='line' ? narrow>11+simplification*2 && broad>1.8 : narrow>7+simplification*2 && broad>4+simplification*1.4) mask[i]=1
     }
-    return components(mask,w,h,Math.max(28,Math.round(w*h*(.00055+simplification*.00065))))
-  }).filter(c=>c.area>w*h*.009 && c.width>22 && c.height>22 && c.area<w*h*.43)
-  candidates.sort((a,b)=>b.area/(1+b.count*.11)-a.area/(1+a.count*.11))
+    for(const centered of [true,false]) {
+      const candidate=components(mask,w,h,Math.max(12,Math.round(w*h*(.00022+simplification*.00021))),centered)
+      if(!candidate) continue
+      const {area,width,height,left,top,count}=candidate
+      const density=area/(width*height)
+      if(area<Math.max(70,w*h*.0015) || Math.min(width,height)<17 ||
+        density>.64 || Math.max(width,height)/Math.min(width,height)>5) continue
+      const offset=Math.hypot((left+width/2-w/2)/w,(top+height/2-h/2)/h)
+      const score=Math.sqrt(area)*(centered?1.23:1)/(1+4*offset+.05*count)
+      candidates.push({...candidate,score})
+    }
+  }
+  candidates.sort((a,b)=>b.score-a.score)
   const best=candidates[0]
   if (!best) return null
-  // A border, seam or row of carving fragments can dominate the contrast.
-  // Ask for a tighter crop when the extracted ink is mostly long straight bars.
-  const rows=new Uint16Array(h), columns=new Uint16Array(w)
-  best.mask.forEach((on,i)=>{
-    if (!on) return
-    rows[Math.floor(i/w)]++
-    columns[i%w]++
-  })
-  const barInk=best.mask.reduce((sum,on,i)=>sum+(on &&
-    (rows[Math.floor(i/w)]>best.width*.65 || columns[i%w]>best.height*.65) ? 1 : 0),0)
-  const needsCrop=Math.max(best.width,best.height)/Math.min(best.width,best.height)>3.4 ||
-    (barInk/best.area>.44 && best.area/(best.width*best.height)<.25)
-  if (needsCrop) return null
   const raw=canvas(w,h)
   const pixels=raw.getContext('2d').createImageData(w,h)
   best.mask.forEach((on,i)=>{if(on) pixels.data[i*4+3]=255})
@@ -155,9 +177,7 @@ export function extractPattern(image, simplification=0) {
   const mask=canvas(640,640)
   const output=mask.getContext('2d')
   const ratio=550/Math.max(best.width,best.height)
-  output.filter='blur(1.4px)'
   output.drawImage(raw,(640-best.width*ratio)/2-best.left*ratio,(640-best.height*ratio)/2-best.top*ratio,w*ratio,h*ratio)
-  output.filter='none'
   const binary=output.getImageData(0,0,640,640)
   for(let i=3;i<binary.data.length;i+=4) binary.data[i]=binary.data[i]>=105 ? 255 : 0
   output.putImageData(binary,0,0)

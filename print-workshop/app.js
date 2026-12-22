@@ -15,6 +15,7 @@ function fitStage() {
   const useScreen = installed && full > window.screen.width &&
     Math.abs(window.screen.width - innerWidth) <= 2 &&
     (viewport?.scale ?? 1) === 1 && gap >= 0 && gap <= 100
+  document.documentElement.style.setProperty('--camera-height', visible + 'px')
   document.documentElement.style.setProperty('--workshop-height', useScreen ? full + 'px' : '100dvh')
   document.documentElement.style.setProperty('--workshop-extra', useScreen ? gap + 'px' : '0px')
 }
@@ -102,16 +103,20 @@ function collect() {
   bindPhotoInput('pickup-album')
 }
 function camera() {
-  screen('camera','拍摄纹样',`<video id="feed" autoplay muted playsinline></video>
-    <div class="viewfinder" aria-hidden="true"></div><p id="camera-status" role="status">${captureHint}</p>
-    <div class="print-camera-controls">
-      <button type="button" id="upload" aria-label="相册"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4"/><path d="m4 24 8-8 5 5 4-4 7 7"/><circle cx="22" cy="12" r="2"/></svg></button>
-      <button type="button" id="shutter" aria-label="拍照"></button>
-      <button type="button" id="flip" aria-label="切换镜头"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 11a3 3 0 0 1 3-3h4l2-3h8l2 3h4a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z"/><path d="M11 16a6 6 0 0 1 10-2l2 2m0-4v4h-4m2 3a6 6 0 0 1-10 2l-2-2m0 4v-4h4"/></svg></button>
+  screen('camera','拍摄纹样',`<div class="print-camera-preview">
+      <video id="feed" autoplay muted playsinline></video>
+      <div class="viewfinder" aria-hidden="true"></div>
     </div>
+    <footer class="print-camera-footer">
+      <p id="camera-status" role="status">${captureHint}</p>
+      <div class="print-camera-controls">
+      <button type="button" id="upload" aria-label="相册"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4"/><path d="m4 24 8-8 5 5 4-4 7 7"/><circle cx="22" cy="12" r="2"/></svg></button>
+      <button type="button" id="shutter" aria-label="拍照" disabled>拍照</button>
+      <button type="button" id="flip" aria-label="切换镜头"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 11a3 3 0 0 1 3-3h4l2-3h8l2 3h4a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z"/><path d="M11 16a6 6 0 0 1 10-2l2 2m0-4v4h-4m2 3a6 6 0 0 1-10 2l-2-2m0 4v-4h4"/></svg></button>
+      </div>
+    </footer>
     <input type="file" accept="image/*" id="file" hidden>`,collect)
   const token=generation
-  byId('shutter').disabled=true
   void openCamera(facing).then(async candidate=>{
     if (generation!==token) return stopCamera(candidate)
     stream=candidate

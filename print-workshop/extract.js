@@ -175,7 +175,8 @@ function trace(mask,w,level) {
   return paths
 }
 
-export function extractPattern(image, simplification=0) {
+export function extractPattern(image, simplification=0, profile) {
+  const organic=profile==='organic'
   const scale=360/Math.max(image.width,image.height)
   const w=Math.round(image.width*scale), h=Math.round(image.height*scale)
   if (Math.min(w,h)<24) return null
@@ -207,14 +208,24 @@ export function extractPattern(image, simplification=0) {
       if(area<Math.max(70,w*h*.0015) || Math.min(width,height)<17 ||
         density>.64 || Math.max(width,height)/Math.min(width,height)>5) continue
       const offset=Math.hypot((left+width/2-w/2)/w,(top+height/2-h/2)/h)
-      const score=Math.sqrt(area)*(centered?1.23:1)/(1+4*offset+.05*count)
+      const profileWeight=organic && mode==='relief' && sign===1 ? 1.36 : 1
+      const score=profileWeight*Math.sqrt(area)*(centered?(organic?1.5:1.23):1)/(1+4*offset+.05*count)
       candidates.push({...candidate,score})
     }
   }
   candidates.sort((a,b)=>b.score-a.score)
   const best=candidates[0]
   if (!best) return null
-  const paths=trace(best.mask,w,simplification)
+  const paths=trace(best.mask,w,simplification+(organic?1:0)).filter(path=>{
+    if(!organic || path[0]===path.at(-1)) return true
+    const xs=path.map(i=>i%w),ys=path.map(i=>Math.floor(i/w))
+    const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys)
+    const horizontal=(right-left)>.55*best.width && bottom-top<.045*best.height
+    const vertical=(bottom-top)>.55*best.height && right-left<.045*best.width
+    const nearEdgeX=Math.min(left-best.left,best.left+best.width-right)<.18*best.width
+    const nearEdgeY=Math.min(top-best.top,best.top+best.height-bottom)<.18*best.height
+    return !(horizontal && nearEdgeY || vertical && nearEdgeX)
+  })
   if(!paths.length)return null
   const mask=canvas(640,640)
   const output=mask.getContext('2d')

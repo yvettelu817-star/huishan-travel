@@ -1,8 +1,9 @@
+import { retrievePattern } from './retrieval.js?v=pattern-guided'
 import { corners, validCorners, rectify } from './perspective.js?v=trace-outline'
 import { readStops, writeStop } from '../journey-data.js'
-import { signature, extractPattern, identify } from './extract.js?v=trace-outline'
+import { signature, extractPattern, identify } from './extract.js?v=pattern-guided'
 import { openCamera, stopCamera, capturePhoto } from '../pine-diary/camera.js'
-import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=photo-pattern'
+import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=pattern-coverage'
 import { collection } from './storage.js?v=new-round'
 
 const root = document.querySelector('#workshop')
@@ -261,10 +262,11 @@ function editPhoto(photo) {
   drawCorners()
 }
 
-function confirmPhoto(photo,cropped,level) {
+function confirmPhoto(photo,cropped,level,retrieval) {
   screen('confirm','确认纹样',`<div class="print-compare"><figure><img id="source-photo" alt="实景原照"><figcaption>实景原照</figcaption></figure>
     <figure><img id="linework" alt="从照片提取的黑白线稿" hidden><figcaption id="line-caption">正在提取纹样…</figcaption></figure></div>
     <p id="pattern-status" class="print-hint" role="status"></p>
+    <a id="pattern-credit" hidden href="https://huggingface.co/datasets/BaoWenwen/Traditional-Pattern-Dataset" target="_blank" rel="noopener"></a>
     ${actions(button('recrop','重新裁剪'),button('simplify',level?'进一步简化':'尝试简化'))}
     ${actions(button('retake','重新拍摄'),button('accept','使用此纹样','primary'))}`,()=>editPhoto(photo))
   const source=byId('source-photo')
@@ -276,21 +278,30 @@ function confirmPhoto(photo,cropped,level) {
   }
   on('retake',camera)
   on('recrop',()=>editPhoto(photo))
-  on('simplify',()=>confirmPhoto(photo,cropped,level+1))
-  byId('simplify').disabled=level>=3
+  byId('simplify').disabled=true
   byId('accept').disabled=true
   const token=generation
   requestAnimationFrame(()=>requestAnimationFrame(async ()=>{
     if(generation!==token) return
     try {
-      const extracted=extractPattern(cropped,level)
+      byId('line-caption').textContent='正在检索同类纹样…'
+      retrieval ??= await retrievePattern(cropped).catch(()=>({tag:null,references:[]}))
+      if(generation!==token) return
+      const credit=byId('pattern-credit')
+      if(retrieval.attribution) {
+        credit.hidden=false
+        credit.textContent=retrieval.attribution
+      }
+      on('simplify',()=>confirmPhoto(photo,cropped,level+1,retrieval))
+      byId('simplify').disabled=level>=3
+      const extracted=extractPattern(cropped,level,retrieval.profile)
       if(!extracted) {
         byId('line-caption').textContent='未找到清晰完整的纹样'
         byId('pattern-status').textContent='请点「重新裁剪」，只保留一个完整纹样。翻拍时可裁掉箭头、文字和相邻图案。'
         return
       }
       const match=cards.find(card=>card.id===identify(extracted.signature,references))
-      const title=match?.title??'自定义纹样'
+      const title=retrieval.tag??match?.title??'自定义纹样'
       const mask=new Image()
       mask.src=extracted.mask
       await mask.decode()
@@ -298,12 +309,12 @@ function confirmPhoto(photo,cropped,level) {
       const linework=byId('linework')
       linework.src=extracted.linework
       linework.hidden=false
-      byId('line-caption').textContent=title
+      byId('line-caption').textContent=retrieval.tag ? title+' · 纹样库参考' : title
       const needsReview=extracted.complexity==='complex' && level===0
       byId('pattern-status').textContent=needsReview ? detailHint : '请核对线稿。可重新裁剪并拖动四角校正透视，黑色线条会印在纸上。'
       const card={id:'photo',title,photoDerived:true,pattern:{
         original:photo.original,cropped:cropped.toDataURL('image/png'),linework:extracted.linework,
-        mask:extracted.mask,svg:extracted.svg,complexity:extracted.complexity,status:'extracted',category:match?.id??'custom'
+        mask:extracted.mask,svg:extracted.svg,complexity:extracted.complexity,status:'extracted',category:retrieval.tag??match?.id??'custom',references:retrieval.references.map(({id,name,source})=>({id,name,source})),attribution:retrieval.attribution
       }}
       photoMasks.set(card,mask)
       byId('accept').disabled=needsReview
@@ -324,8 +335,8 @@ function showStage(stage) {
   if (stage==='result') return result()
   const props={
     carve:{ hint:'沿浅色区域滑动刻刀，保留深色纹样。', tool:'刻刀', art:'carving_knife', meter:'刻版进度', reset:'重新刻版', next:'选纸选墨', target:'materials', threshold:90 },
-    ink:{ hint:'拖动排刷，把印色刷在木版凸起的纹样上。', tool:'排刷', art:'flat_brush', meter:'上色进度', reset:'重新上色', next:'覆纸印制', target:'press', threshold:94 },
-    press:{ hint:'滑动棕擦，均匀按压，让印纹逐步显现。', tool:'木柄棕擦', art:'palm_rubbing_tool', meter:'印制进度', reset:'重新印制', next:'揭纸成画', target:'result', threshold:94 }
+    ink:{ hint:'拖动排刷，把印色刷在木版凸起的纹样上。', tool:'排刷', art:'flat_brush', meter:'上色进度', reset:'重新上色', next:'覆纸印制', target:'press', threshold:100 },
+    press:{ hint:'滑动棕擦，均匀按压，让印纹逐步显现。', tool:'木柄棕擦', art:'palm_rubbing_tool', meter:'印制进度', reset:'重新印制', next:'揭纸成画', target:'result', threshold:100 }
   }[stage]
   screen(stage,titles[stage],`<p class="print-hint">${props.hint}</p>
     <div class="work-tools">

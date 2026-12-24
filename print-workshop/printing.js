@@ -135,18 +135,36 @@ function carveGuide(mask) {
 
 export function createCoverage(mask, phase, initial) {
   const guide = phase==='carve' ? carveGuide(mask) : null
+  const measureInk = phase !== 'carve'
   const data = (guide ?? mask).getContext('2d').getImageData(0,0,size,size).data
   const alphaAt = (x,y) => x>=0 && x<size && y>=0 && y<size ? data[(y*size+x)*4+3] : 0
   const targets = new Set()
   for (let y=0;y<cells;y++) for (let x=0;x<cells;x++) {
-    if (phase==='press' || alphaAt(Math.floor((x+.5)*step),Math.floor((y+.5)*step))>96) targets.add(y*cells+x)
+    if (!measureInk && alphaAt(Math.floor((x+.5)*step),Math.floor((y+.5)*step))>96) targets.add(y*cells+x)
   }
 
   const legacy = Array.isArray(initial) ? initial : initial?.legacy ?? []
   const points = [...(initial?.points ?? [])]
   const visited = new Set((Array.isArray(initial) ? initial : initial?.cells ?? []).filter(key=>targets.has(key)))
   const surface = makeCanvas()
-  const ctx = surface.getContext('2d')
+  const ctx = surface.getContext('2d', {willReadFrequently:measureInk})
+  const measured = measureInk ? new Uint8Array(size*size) : null
+  let covered = 0, total = 0, dirty = null
+  if (measureInk) for(let i=3;i<data.length;i+=4) total+=Number(data[i]>=128)
+  function measure() {
+    if (!dirty) return
+    const {left,top,right,bottom}=dirty
+    dirty=null
+    const width=right-left
+    const pixels=ctx.getImageData(left,top,width,bottom-top).data
+    for(let y=top;y<bottom;y++) for(let x=left;x<right;x++) {
+      const key=y*size+x
+      if (!measured[key] && data[key*4+3]>=128 && pixels[((y-top)*width+x-left)*4+3]>=128) {
+        measured[key]=1
+        covered++
+      }
+    }
+  }
   const {radius, height=radius, corner} = tools[phase]
 
   function dab(x,y) {
@@ -154,6 +172,12 @@ export function createCoverage(mask, phase, initial) {
     if (corner) ctx.roundRect(x-radius,y-height,2*radius,2*height,corner)
     else ctx.arc(x,y,radius,0,2*Math.PI)
     ctx.fill()
+    if (measureInk) {
+      const left=Math.max(0,Math.floor(x-radius-1)), top=Math.max(0,Math.floor(y-height-1))
+      const right=Math.min(size,Math.ceil(x+radius+1)), bottom=Math.min(size,Math.ceil(y+height+1))
+      dirty=dirty ? {left:Math.min(left,dirty.left),top:Math.min(top,dirty.top),
+        right:Math.max(right,dirty.right),bottom:Math.max(bottom,dirty.bottom)} : {left,top,right,bottom}
+    }
   }
 
   if (legacy.length) {
@@ -167,6 +191,7 @@ export function createCoverage(mask, phase, initial) {
     ctx.drawImage(layer,0,0)
     ctx.filter = 'none'
   }
+  if (measureInk && legacy.length) dirty={left:0,top:0,right:size,bottom:size}
   for (let i=0;i<points.length;i+=2) dab(points[i]/2,points[i+1]/2)
 
   function contains(dx,dy) {
@@ -178,10 +203,17 @@ export function createCoverage(mask, phase, initial) {
 
   return {
     guide, surface,
-    get percent() { return Math.floor(100*visited.size/Math.max(1,targets.size)) },
+    get percent() {
+      if (!measureInk) return Math.floor(100*visited.size/Math.max(1,targets.size))
+      measure()
+      return Math.floor(100*covered/Math.max(1,total))
+    },
     get values() { return {cells:[...visited], points, legacy} },
     clear() {
       visited.clear()
+      measured?.fill(0)
+      covered=0
+      dirty=null
       points.length=0
       legacy.length=0
       ctx.clearRect(0,0,size,size)
@@ -193,6 +225,7 @@ export function createCoverage(mask, phase, initial) {
       if (points.at(-2)===px && points.at(-1)===py) return
       points.push(px,py)
       dab(px/2,py/2)
+      if (measureInk) return
       for (let y=Math.max(0,Math.floor((py/2-height)/step));y<Math.min(cells,(py/2+height)/step);y++) {
         for (let x=Math.max(0,Math.floor((px/2-radius)/step));x<Math.min(cells,(px/2+radius)/step);x++) {
           const key=y*cells+x

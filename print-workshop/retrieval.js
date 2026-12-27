@@ -58,16 +58,20 @@ const profiles={
   '回纹':'geometric','几何纹':'geometric'
 }
 
-export async function retrievePattern(image) {
-  loading ??= load().catch(error=>{ loading=null; throw error })
-  const {session,runtime,vectors,manifest}=await loading
+async function rank(image,{session,runtime,vectors,manifest}) {
   const {embedding}=await session.run({views:new runtime.Tensor('float32',views(image),[2,3,224,224])})
   const ranked=manifest.rows.map((row,i)=>{
     let score=0
     for(let j=0;j<dimension;j++) score+=embedding.data[j]*vectors[i*dimension+j]
     return {...row,score}
   }).sort((a,b)=>b.score-a.score)
-  const references=ranked.slice(0,5)
+  return ranked.slice(0,5)
+}
+
+function classify(references) {
+  const top=references[0]
+  const exactTags=top.tags.filter(tag=>profiles[tag] && tag!=='几何纹')
+  if(top.score>=.94 && top.score-references[1].score>=.035 && exactTags.length===1) return exactTags[0]
   const votes=new Map()
   for(const row of references) for(const tag of row.tags) {
     if(!profiles[tag] || row.score<.62)continue
@@ -82,5 +86,28 @@ export async function retrievePattern(image) {
   const specific=eligible.filter(([tag])=>tag!=='几何纹')
   const [best,next]=(specific.length?specific:eligible).sort((a,b)=>b[1].weight-a[1].weight)
   const tag=best && best[1].weight>(next?.[1].weight??0)*1.18 ? best[0] : null
-  return {tag,profile:profiles[tag],references,attribution:manifest.attribution}
+  return tag
+}
+
+export async function retrievePattern(image) {
+  loading ??= load().catch(error=>{ loading=null; throw error })
+  const resources=await loading
+  const references=await rank(image,resources)
+  let tag=classify(references)
+  if((!tag || tag==='几何纹') && image.height>=image.width*1.2) {
+    // A tall carved panel often includes a border or pedestal around the motif.
+    // Compare a second view of the upper central subject before tracing.
+    const inset=Object.assign(document.createElement('canvas'),{
+      width:Math.round(image.width*.8),height:Math.round(image.height*.6)
+    })
+    inset.getContext('2d').drawImage(image,image.width*.1,image.height*.08,
+      inset.width,inset.height,0,0,inset.width,inset.height)
+    const subject=await rank(inset,resources)
+    const fullFlower=references.some(row=>row.score>=.62 && row.tags.includes('花卉纹'))
+    if(fullFlower && classify(subject)==='花卉纹') {
+      tag='花卉纹'
+      return {tag,profile:profiles[tag],references:subject,attribution:resources.manifest.attribution}
+    }
+  }
+  return {tag,profile:profiles[tag],references,attribution:resources.manifest.attribution}
 }

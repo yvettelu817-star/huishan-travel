@@ -1,7 +1,7 @@
-import { retrievePattern } from './retrieval.js?v=pattern-guided'
+import { retrievePattern } from './retrieval.js?v=motif-confirm'
 import { corners, validCorners, rectify } from './perspective.js?v=trace-outline'
 import { readStops, writeStop } from '../journey-data.js'
-import { signature, extractPattern, identify } from './extract.js?v=pattern-guided'
+import { signature, extractPattern, identify } from './extract.js?v=motif-confirm'
 import { openCamera, stopCamera, capturePhoto } from '../pine-diary/camera.js'
 import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=pattern-coverage'
 import { collection } from './storage.js?v=new-round'
@@ -263,10 +263,13 @@ function editPhoto(photo) {
 }
 
 function confirmPhoto(photo,cropped,level,retrieval) {
-  screen('confirm','确认纹样',`<div class="print-compare"><figure><img id="source-photo" alt="实景原照"><figcaption>实景原照</figcaption></figure>
-    <figure><img id="linework" alt="从照片提取的黑白线稿" hidden><figcaption id="line-caption">正在提取纹样…</figcaption></figure></div>
+  screen('confirm','确认纹样',`<p class="confirm-intro">将实景纹样转化为刻版线稿</p>
+    <div class="print-compare"><figure><img id="source-photo" alt="实景原照"><figcaption>实景原照</figcaption></figure><span class="confirm-arrow" aria-hidden="true">→</span>
+    <figure><img id="linework" alt="从照片提取的黑白线稿" hidden><figcaption>提取纹样</figcaption></figure></div>
+    <div class="confirm-recognition" role="status"><strong id="line-caption">正在提取纹样…</strong><p id="pattern-kind" hidden></p></div>
+    <figure id="pattern-preview" hidden><img id="pattern-large" alt="放大的刻版线稿"></figure>
     <p id="pattern-status" class="print-hint" role="status"></p>
-    <a id="pattern-credit" hidden href="https://huggingface.co/datasets/BaoWenwen/Traditional-Pattern-Dataset" target="_blank" rel="noopener"></a>
+    <small id="pattern-credit" hidden></small>
     ${actions(button('recrop','重新裁剪'),button('simplify',level?'进一步简化':'尝试简化'))}
     ${actions(button('retake','重新拍摄'),button('accept','使用此纹样','primary'))}`,()=>editPhoto(photo))
   const source=byId('source-photo')
@@ -309,8 +312,13 @@ function confirmPhoto(photo,cropped,level,retrieval) {
       const linework=byId('linework')
       linework.src=extracted.linework
       linework.hidden=false
-      byId('line-caption').textContent=retrieval.tag ? title+' · 纹样库参考' : title
-      const needsReview=extracted.complexity==='complex' && level===0
+      byId('line-caption').textContent=title==='自定义纹样'?'线稿已提取':'识别到相似纹样'
+      const kind=byId('pattern-kind')
+      kind.textContent=title
+      kind.hidden=false
+      byId('pattern-large').src=extracted.linework
+      byId('pattern-preview').hidden=false
+      const needsReview=extracted.complexity==='complex' && level===0 && !retrieval.tag
       byId('pattern-status').textContent=needsReview ? detailHint : '请核对线稿。可重新裁剪并拖动四角校正透视，黑色线条会印在纸上。'
       const card={id:'photo',title,photoDerived:true,pattern:{
         original:photo.original,cropped:cropped.toDataURL('image/png'),linework:extracted.linework,

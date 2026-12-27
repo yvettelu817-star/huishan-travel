@@ -194,7 +194,9 @@ export function extractPattern(image, simplification=0, profile) {
   for(const mode of ['line','relief']) for(const sign of [-1,1]) {
     if(mode==='line' && sign===1) continue
     const mask=new Uint8Array(w*h)
-    for(let y=3;y<h-3;y++) for(let x=3;x<w-3;x++) {
+    const trimX=organic?Math.max(3,Math.round(w*.06)):3
+    const trimY=organic?Math.max(3,Math.round(h*.04)):3
+    for(let y=trimY;y<h-trimY;y++) for(let x=trimX;x<w-trimX;x++) {
       const i=y*w+x
       const narrow=sign*(fine[i]-lighting[i])
       const broad=sign*(structure[i]-lighting[i])
@@ -233,7 +235,7 @@ export function extractPattern(image, simplification=0, profile) {
   const x0=(640-best.width*ratio)/2-best.left*ratio
   const y0=(640-best.height*ratio)/2-best.top*ratio
   const point=i=>[Math.round(x0+(i%w)*ratio),Math.round(y0+Math.floor(i/w)*ratio)]
-  const stroke=6+simplification
+  const stroke=(organic?8:6)+simplification
   output.lineWidth=stroke
   output.lineCap=output.lineJoin='round'
   const commands=[]

@@ -327,3 +327,21 @@ body:has(#workshop[data-phase="cover"]) {
   transform:translate(-50%,-50%); touch-action:none; border:2px solid #315940;
   background:#fff6d6; box-shadow:0 1px 5px #29332277;
 }
+
+[data-phase=confirm] .print-screen { gap:clamp(5px,1vh,10px); }
+.confirm-intro { align-self:center; padding:4px 16px; border-radius:16px; background:#d9edbb; font-weight:700; }
+[data-phase=confirm] .print-compare {
+  flex:0 0 auto; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  width:min(100%,340px); margin:0 auto;
+}
+[data-phase=confirm] .print-compare img { height:clamp(76px,17dvh,145px); aspect-ratio:auto; }
+.confirm-arrow { color:#c65c14; font-size:26px; font-weight:700; }
+.confirm-recognition { color:#315940; line-height:1.15; }
+.confirm-recognition strong { font-size:clamp(16px,5vw,24px); }
+#pattern-kind { margin:4px 0 0; font-weight:700; }
+#pattern-preview {
+  flex:1 0 auto; min-height:0; width:min(100%,320px); margin:0 auto; border-radius:16px;
+  background:#fff9e8; box-shadow:0 2px 8px #593f1826;
+}
+#pattern-large { display:block; width:100%; height:clamp(122px,26dvh,255px); object-fit:contain; mix-blend-mode:multiply; }
+#pattern-credit { color:#53624c; font-size:10px; line-height:1.15; }

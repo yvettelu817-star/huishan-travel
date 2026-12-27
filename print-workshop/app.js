@@ -2,7 +2,7 @@ import { editPattern } from './ai-pattern.js?v=bold-v1'
 import { corners, validCorners, rectify } from './perspective.js?v=trace-outline'
 import { readStops, writeStop } from '../journey-data.js'
 import { openCamera, stopCamera, capturePhoto } from '../pine-diary/camera.js'
-import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=faithful'
+import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=carve-grooves'
 import { collection } from './storage.js?v=new-round'
 
 const root = document.querySelector('#workshop')
@@ -338,8 +338,9 @@ function showStage(stage) {
   if (!unlocked() || !state) return cover()
   if (stage==='materials') return materials()
   if (stage==='result') return result()
+  const photoCarving=state.card.photoDerived && stage==='carve'
   const props={
-    carve:{ hint:'沿浅色区域滑动刻刀，保留深色纹样。', tool:'刻刀', art:'carving_knife', meter:'刻版进度', reset:'重新刻版', next:'选纸选墨', target:'materials', threshold:90 },
+    carve:{ hint:photoCarving?'沿浅色刻线滑动，刻出凹槽，保留深色纹样。':'沿浅色区域滑动刻刀，保留深色纹样。', tool:'刻刀', art:'carving_knife', meter:'刻版进度', reset:'重新刻版', next:'选纸选墨', target:'materials', threshold:90 },
     ink:{ hint:'拖动排刷，把印色刷在木版凸起的纹样上。', tool:'排刷', art:'flat_brush', meter:'上色进度', reset:'重新上色', next:'覆纸印制', target:'press', threshold:100 },
     press:{ hint:'滑动棕擦，均匀按压，让印纹逐步显现。', tool:'木柄棕擦', art:'palm_rubbing_tool', meter:'印制进度', reset:'重新印制', next:'揭纸成画', target:'result', threshold:100 }
   }[stage]
@@ -372,15 +373,21 @@ function showStage(stage) {
   }
   const paper=makeCanvas()
   paperSurface(paper.getContext('2d'),state.paper)
-  const relief=tintedMask(mask,stage==='carve'?'#925a32':'#fbe7b5')
+  const relief=tintedMask(mask,photoCarving?'#733b22':stage==='carve'?'#925a32':'#fbe7b5')
   const reliefShadow=tintedMask(mask,'#a3683c')
   const cuts = stage === 'ink' ? createCoverage(mask,'carve',state.progress.carve,state.card.photoDerived) : coverage
-  const guide = cuts.guide && tintedMask(cuts.guide,'#fff1c5')
+  const guide = cuts.guide && tintedMask(cuts.guide,photoCarving?'#fff6d6':'#fff1c5')
   function drawWood() {
     ctx.drawImage(grain,0,0)
     if (stage==='carve') ctx.drawImage(guide,0,0)
-    ctx.drawImage(tintedMask(cuts.guide,'#ba7e4d',cuts),0,0)
-    ctx.drawImage(reliefShadow,2,4)
+    if (photoCarving) {
+      const groove=tintedMask(cuts.guide,'#9b6440',cuts)
+      ctx.drawImage(tintedMask(cuts.guide,'#ffe0a0',cuts),1,2)
+      ctx.drawImage(groove,0,0)
+    } else {
+      ctx.drawImage(tintedMask(cuts.guide,'#ba7e4d',cuts),0,0)
+      if (!state.card.photoDerived) ctx.drawImage(reliefShadow,2,4)
+    }
     ctx.drawImage(relief,0,0)
   }
   function render() {

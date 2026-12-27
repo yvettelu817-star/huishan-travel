@@ -121,12 +121,12 @@ const tools = {
   press: {radius:52, height:34.32, corner:12}
 }
 
-function carveGuide(mask) {
+function carveGuide(mask, distance=16) {
   const guide = makeCanvas()
   const ctx = guide.getContext('2d')
   for (let offset=0; offset<32; offset++) {
     const angle=offset*Math.PI/16
-    ctx.drawImage(mask,Math.cos(angle)*16,Math.sin(angle)*16)
+    ctx.drawImage(mask,Math.cos(angle)*distance,Math.sin(angle)*distance)
   }
   ctx.globalCompositeOperation = 'destination-out'
   ctx.drawImage(mask,0,0)
@@ -134,23 +134,24 @@ function carveGuide(mask) {
 }
 
 export function createCoverage(mask, phase, initial, assisted=false) {
-  const guide = phase==='carve' ? carveGuide(mask) : null
-  const measureInk = phase !== 'carve'
+  const traceCarving = assisted && phase==='carve'
+  const guide = phase==='carve' ? carveGuide(mask,traceCarving?4:16) : null
+  const measurePixels = phase !== 'carve' || traceCarving
   const data = (guide ?? mask).getContext('2d').getImageData(0,0,size,size).data
   const alphaAt = (x,y) => x>=0 && x<size && y>=0 && y<size ? data[(y*size+x)*4+3] : 0
   const targets = new Set()
   for (let y=0;y<cells;y++) for (let x=0;x<cells;x++) {
-    if (!measureInk && alphaAt(Math.floor((x+.5)*step),Math.floor((y+.5)*step))>96) targets.add(y*cells+x)
+    if (!measurePixels && alphaAt(Math.floor((x+.5)*step),Math.floor((y+.5)*step))>96) targets.add(y*cells+x)
   }
 
   const legacy = Array.isArray(initial) ? initial : initial?.legacy ?? []
   const points = [...(initial?.points ?? [])]
   const visited = new Set((Array.isArray(initial) ? initial : initial?.cells ?? []).filter(key=>targets.has(key)))
   const surface = makeCanvas()
-  const ctx = surface.getContext('2d', {willReadFrequently:measureInk})
-  const measured = measureInk ? new Uint8Array(size*size) : null
+  const ctx = surface.getContext('2d', {willReadFrequently:measurePixels})
+  const measured = measurePixels ? new Uint8Array(size*size) : null
   let covered = 0, total = 0, dirty = null
-  if (measureInk) for(let i=3;i<data.length;i+=4) total+=Number(data[i]>=128)
+  if (measurePixels) for(let i=3;i<data.length;i+=4) total+=Number(data[i]>=128)
   function measure() {
     if (!dirty) return
     const {left,top,right,bottom}=dirty
@@ -166,7 +167,7 @@ export function createCoverage(mask, phase, initial, assisted=false) {
     }
   }
   const tool=tools[phase]
-  const radius=tool.radius + (assisted && phase==='carve' ? 12 : 0)
+  const radius=traceCarving ? 17 : tool.radius
   const {height=radius,corner}=tool
 
   function dab(x,y) {
@@ -174,7 +175,7 @@ export function createCoverage(mask, phase, initial, assisted=false) {
     if (corner) ctx.roundRect(x-radius,y-height,2*radius,2*height,corner)
     else ctx.arc(x,y,radius,0,2*Math.PI)
     ctx.fill()
-    if (measureInk) {
+    if (measurePixels) {
       const left=Math.max(0,Math.floor(x-radius-1)), top=Math.max(0,Math.floor(y-height-1))
       const right=Math.min(size,Math.ceil(x+radius+1)), bottom=Math.min(size,Math.ceil(y+height+1))
       dirty=dirty ? {left:Math.min(left,dirty.left),top:Math.min(top,dirty.top),
@@ -193,7 +194,7 @@ export function createCoverage(mask, phase, initial, assisted=false) {
     ctx.drawImage(layer,0,0)
     ctx.filter = 'none'
   }
-  if (measureInk && legacy.length) dirty={left:0,top:0,right:size,bottom:size}
+  if (measurePixels && legacy.length) dirty={left:0,top:0,right:size,bottom:size}
   for (let i=0;i<points.length;i+=2) dab(points[i]/2,points[i+1]/2)
 
   function contains(dx,dy) {
@@ -206,7 +207,7 @@ export function createCoverage(mask, phase, initial, assisted=false) {
   return {
     guide, surface,
     get percent() {
-      if (!measureInk) return Math.floor(100*visited.size/Math.max(1,targets.size))
+      if (!measurePixels) return Math.floor(100*visited.size/Math.max(1,targets.size))
       measure()
       return Math.floor(100*covered/Math.max(1,total))
     },
@@ -231,7 +232,7 @@ export function createCoverage(mask, phase, initial, assisted=false) {
       if (points.at(-2)===px && points.at(-1)===py) return
       points.push(px,py)
       dab(px/2,py/2)
-      if (measureInk) return
+      if (measurePixels) return
       for (let y=Math.max(0,Math.floor((py/2-height)/step));y<Math.min(cells,(py/2+height)/step);y++) {
         for (let x=Math.max(0,Math.floor((px/2-radius)/step));x<Math.min(cells,(px/2+radius)/step);x++) {
           const key=y*cells+x

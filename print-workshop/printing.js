@@ -133,7 +133,7 @@ function carveGuide(mask) {
   return guide
 }
 
-export function createCoverage(mask, phase, initial) {
+export function createCoverage(mask, phase, initial, assisted=false) {
   const guide = phase==='carve' ? carveGuide(mask) : null
   const measureInk = phase !== 'carve'
   const data = (guide ?? mask).getContext('2d').getImageData(0,0,size,size).data
@@ -165,7 +165,9 @@ export function createCoverage(mask, phase, initial) {
       }
     }
   }
-  const {radius, height=radius, corner} = tools[phase]
+  const tool=tools[phase]
+  const radius=tool.radius + (assisted && phase==='carve' ? 12 : 0)
+  const {height=radius,corner}=tool
 
   function dab(x,y) {
     ctx.beginPath()
@@ -220,7 +222,11 @@ export function createCoverage(mask, phase, initial) {
     },
     mark([x,y]) {
       if (x<0 || x>=size || y<0 || y>=size) return
-      if (guide && alphaAt(Math.floor(x),Math.floor(y))<=96) return
+      if (guide && alphaAt(Math.floor(x),Math.floor(y))<=96) {
+        if(!assisted) return
+        const near=[[-8,0],[8,0],[0,-8],[0,8]].some(([dx,dy])=>alphaAt(Math.floor(x+dx),Math.floor(y+dy))>96)
+        if(!near)return
+      }
       const px=Math.floor(x*2), py=Math.floor(y*2)
       if (points.at(-2)===px && points.at(-1)===py) return
       points.push(px,py)

@@ -1,9 +1,8 @@
-import { retrievePattern } from './retrieval.js?v=motif-confirm'
+import { editPattern } from './ai-pattern.js?v=consent-v1'
 import { corners, validCorners, rectify } from './perspective.js?v=trace-outline'
 import { readStops, writeStop } from '../journey-data.js'
-import { signature, extractPattern, identify } from './extract.js?v=openwork-v2'
 import { openCamera, stopCamera, capturePhoto } from '../pine-diary/camera.js'
-import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=pattern-coverage'
+import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=faithful'
 import { collection } from './storage.js?v=new-round'
 
 const root = document.querySelector('#workshop')
@@ -50,9 +49,9 @@ const maskFor = (card,mirrored=false) => patternMask(card.photoDerived ? null : 
 const exit = () => location.assign('./#route')
 const titles = { carve:'循线刻版', materials:'选纸选墨', ink:'刷色上版', press:'覆纸印制', result:'揭纸成画' }
 const unlocked = () => Boolean(readStops().xixinan?.time)
-let cards, references, state = null, stream, generation = 0
+let patternRequest
+let cards, state = null, stream, generation = 0
 const captureHint='寻找徽州建筑中的窗棂、木雕、砖雕或石雕，将一个完整纹样收入取景框。'
-const detailHint='这个纹样的细节有点丰富，小布建议你选择其中一个完整的小纹样进行拍摄哦！'
 let facing = 'environment'
 
 async function loadCards() {
@@ -61,6 +60,8 @@ async function loadCards() {
   return response.json()
 }
 function closeCamera() {
+  patternRequest?.abort()
+  patternRequest=null
   generation++
   stopCamera(stream)
   stream = null
@@ -185,14 +186,16 @@ async function preparePhoto(original,token,crop={left:0,right:0,top:0,bottom:0})
 }
 
 function editPhoto(photo) {
-  screen('crop','裁剪纹样',`<p class="print-hint">拖动四个角贴合纹样所在平面。只框住一个纹样，裁掉箭头、边框及相邻图案。</p>
+  screen('crop','裁剪纹样',`<p class="print-hint">拖动四角框住所需的纹样。</p>
     <div class="perspective-preview"><canvas id="crop-preview" aria-label="裁剪预览"></canvas>
       <svg id="crop-guide" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon/></svg>
       ${['左上','右上','右下','左下'].map((label,i)=>`<button class="crop-corner" type="button" aria-label="移动${label}角" data-corner="${i}"></button>`).join('')}
     </div>
     <div class="crop-controls">${Object.entries({left:'裁掉左侧',right:'裁掉右侧',top:'裁掉上方',bottom:'裁掉下方'}).map(([edge,label])=>
       `<label>${label}<input id="crop-${edge}" type="range" min="0" max="80" value="${photo.crop[edge]}"></label>`).join('')}</div>
-    ${actions(button('rotate','旋转 90°'),button('crop-accept','确认并提取','primary'))}`,camera)
+    <label class="pattern-upload-consent"><input id="pattern-consent" type="checkbox" autocomplete="off"> <span>我同意将本次裁剪区域上传至 OpenAI 图像编辑 API，仅用于本次纹样转译。</span></label>
+    ${actions(button('rotate','旋转 90°'),button('crop-template','使用模板'))}
+    ${button('crop-accept','上传并转译','primary')}`,camera)
   const preview=byId('crop-preview')
   const {image}=photo
   photo.corners ??= corners.map(point=>[...point])
@@ -257,20 +260,27 @@ function editPhoto(photo) {
     for(const edge of Object.keys(photo.crop)) byId('crop-'+edge).value=photo.crop[edge]
     redraw()
   })
-  on('crop-accept',()=>confirmPhoto(photo,rectify(preview,photo.corners),0))
+  const consent=byId('pattern-consent')
+  const upload=byId('crop-accept')
+  consent.checked=false
+  upload.disabled=true
+  consent.addEventListener('change',()=>{ upload.disabled=!consent.checked })
+  on('crop-template',collect)
+  on('crop-accept',()=>{
+    if(consent.checked) confirmPhoto(photo,rectify(preview,photo.corners))
+  })
   redraw()
   drawCorners()
 }
 
-function confirmPhoto(photo,cropped,level,retrieval) {
+function confirmPhoto(photo,cropped) {
   screen('confirm','确认纹样',`<p class="confirm-intro">将实景纹样转化为刻版线稿</p>
     <div class="print-compare"><figure><img id="source-photo" alt="实景原照"><figcaption>实景原照</figcaption></figure><span class="confirm-arrow" aria-hidden="true">→</span>
     <figure><img id="linework" alt="从照片提取的黑白线稿" hidden><figcaption>提取纹样</figcaption></figure></div>
     <div class="confirm-recognition" role="status"><strong id="line-caption">正在提取纹样…</strong><p id="pattern-kind" hidden></p></div>
     <figure id="pattern-preview" hidden><img id="pattern-large" alt="放大的刻版线稿"></figure>
     <p id="pattern-status" class="print-hint" role="status"></p>
-    <small id="pattern-credit" hidden></small>
-    ${actions(button('recrop','重新裁剪'),button('simplify',level?'进一步简化':'尝试简化'))}
+    ${actions(button('recrop','重新裁剪'),button('template','选择模板'))}
     ${actions(button('retake','重新拍摄'),button('accept','使用此纹样','primary'))}`,()=>editPhoto(photo))
   const source=byId('source-photo')
   if(typeof photo.original==='string') source.src=photo.original
@@ -281,30 +291,16 @@ function confirmPhoto(photo,cropped,level,retrieval) {
   }
   on('retake',camera)
   on('recrop',()=>editPhoto(photo))
-  byId('simplify').disabled=true
+  on('template',collect)
   byId('accept').disabled=true
   const token=generation
+  const request=new AbortController()
+  patternRequest=request
   requestAnimationFrame(()=>requestAnimationFrame(async ()=>{
     if(generation!==token) return
     try {
-      byId('line-caption').textContent='正在检索同类纹样…'
-      retrieval ??= await retrievePattern(cropped).catch(()=>({tag:null,references:[]}))
-      if(generation!==token) return
-      const credit=byId('pattern-credit')
-      if(retrieval.attribution) {
-        credit.hidden=false
-        credit.textContent=retrieval.attribution
-      }
-      on('simplify',()=>confirmPhoto(photo,cropped,level+1,retrieval))
-      byId('simplify').disabled=level>=3
-      const extracted=extractPattern(cropped,level,retrieval.profile)
-      if(!extracted) {
-        byId('line-caption').textContent='暂未提取到清晰图案'
-        byId('pattern-status').textContent='检测到的边缘不足以形成完整纹样。请重新裁剪，让雕花占满取景框，避开周围墙面。'
-        return
-      }
-      const match=cards.find(card=>card.id===identify(extracted.signature,references))
-      const title=extracted.method==='openwork' ? '镂空纹样' : retrieval.tag??match?.title??'自定义纹样'
+      byId('line-caption').textContent='正在转译为平面线稿…'
+      const extracted=await editPattern(cropped,request.signal)
       const mask=new Image()
       mask.src=extracted.mask
       await mask.decode()
@@ -312,24 +308,25 @@ function confirmPhoto(photo,cropped,level,retrieval) {
       const linework=byId('linework')
       linework.src=extracted.linework
       linework.hidden=false
-      byId('line-caption').textContent=title==='自定义纹样'?'线稿已提取':'识别到相似纹样'
-      const kind=byId('pattern-kind')
-      kind.textContent=title
-      kind.hidden=false
+      byId('line-caption').textContent='线稿已转译'
       byId('pattern-large').src=extracted.linework
       byId('pattern-preview').hidden=false
-      const needsReview=extracted.complexity==='complex' && level===0
-      byId('pattern-status').textContent=needsReview ? detailHint : '请核对线稿。可重新裁剪并拖动四角校正透视，黑色线条会印在纸上。'
-      const card={id:'photo',title,photoDerived:true,pattern:{
+      byId('pattern-status').textContent='请核对轮廓和内部细节，黑色线条将用于刻版和印制。'
+      const card={id:'photo',title:'实景纹样',photoDerived:true,pattern:{
         original:photo.original,cropped:cropped.toDataURL('image/png'),linework:extracted.linework,
-        mask:extracted.mask,svg:extracted.svg,complexity:extracted.complexity,status:'extracted',category:retrieval.tag??match?.id??'custom',references:retrieval.references.map(({id,name,source})=>({id,name,source})),attribution:retrieval.attribution
+        mask:extracted.mask,status:'extracted',category:'custom'
       }}
       photoMasks.set(card,mask)
-      byId('accept').disabled=needsReview
+      byId('accept').disabled=false
       on('accept',()=>start(card,'photo'))
-    } catch {
+    } catch(error) {
       if(generation!==token) return
-      byId('line-caption').textContent='提取失败，请重新裁剪或拍摄。'
+      byId('line-caption').textContent='暂未生成可用线稿'
+      byId('pattern-status').textContent=error instanceof TypeError
+        ? '暂时无法连接图像编辑服务，请在主站重试或选择模板。'
+        : error.message
+    } finally {
+      if(patternRequest===request) patternRequest=null
     }
   }))
 }
@@ -358,7 +355,7 @@ function showStage(stage) {
   const round=state
   const board=byId('board')
   const mask=maskFor(state.card,true)
-  const coverage=createCoverage(mask,stage,state.progress[stage])
+  const coverage=createCoverage(mask,stage,state.progress[stage],state.card.photoDerived)
   const ctx=board.getContext('2d')
   const inked = stage==='press' ? createCoverage(mask,'ink',state.progress.ink) : null
   const grain=makeCanvas()
@@ -377,7 +374,7 @@ function showStage(stage) {
   paperSurface(paper.getContext('2d'),state.paper)
   const relief=tintedMask(mask,stage==='carve'?'#925a32':'#fbe7b5')
   const reliefShadow=tintedMask(mask,'#a3683c')
-  const cuts = stage === 'ink' ? createCoverage(mask,'carve',state.progress.carve) : coverage
+  const cuts = stage === 'ink' ? createCoverage(mask,'carve',state.progress.carve,state.card.photoDerived) : coverage
   const guide = cuts.guide && tintedMask(cuts.guide,'#fff1c5')
   function drawWood() {
     ctx.drawImage(grain,0,0)
@@ -570,8 +567,6 @@ try {
     ...Object.entries(artworkNames).map(async ([id,name])=>artwork.set(id,await loadArt('patterns/'+name))),
     ...Object.entries(paperNames).map(async ([id,name])=>paperImages.set(id,await loadArt('props/paper_'+name)))
   ])
-  references=cards.map(card=>({ id:card.id, mask:signature(maskFor(card)) }))
-    .filter(item=>item.mask)
   openEntry()
   window.addEventListener('pageshow',event=>{ if(event.persisted) openEntry() })
 } catch {

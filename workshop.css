@@ -345,3 +345,9 @@ body:has(#workshop[data-phase="cover"]) {
 }
 #pattern-large { display:block; width:100%; height:clamp(122px,26dvh,255px); object-fit:contain; mix-blend-mode:multiply; }
 #pattern-credit { color:#53624c; font-size:10px; line-height:1.15; }
+
+.pattern-upload-consent {
+  display:flex; align-items:flex-start; gap:8px; padding:8px 10px;
+  font-size:14px; text-align:left; line-height:1.4; border-radius:12px; background:#fff9e7;
+}
+.pattern-upload-consent input { flex:none; width:20px; height:20px; margin:0; accent-color:#4c753d; }

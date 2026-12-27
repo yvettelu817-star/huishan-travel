@@ -57,7 +57,25 @@ export function makePatternMask(image) {
   const fit=584/Math.max(w,h), dw=w*fit, dh=h*fit
   output.drawImage(sample,left,top,w,h,(size-dw)/2,(size-dh)/2,dw,dh)
   const binary=output.getImageData(0,0,size,size)
-  for(let i=3;i<binary.data.length;i+=4) binary.data[i]=binary.data[i]>=52 ?255:0
+  const core=new Uint8Array(size*size)
+  for(let i=0;i<core.length;i++) core[i]=Number(binary.data[i*4+3]>=52)
+  // Broaden the strokes in board coordinates. Dense reliefs get less expansion
+  // so the white spaces between petals, needles and veins remain readable.
+  const density=ink/(w*h)
+  const radius=density>.30 ? 1 : density>.15 ? 2 : 3
+  const offsets=[]
+  for(let dy=-radius;dy<=radius;dy++) for(let dx=-radius;dx<=radius;dx++) {
+    if(dx*dx+dy*dy<=radius*radius) offsets.push([dx,dy])
+  }
+  for(let i=0;i<core.length;i++) {
+    if(!core[i])continue
+    const x=i%size,y=Math.floor(i/size)
+    for(const [dx,dy] of offsets) {
+      const xx=x+dx,yy=y+dy
+      if(xx>=0 && xx<size && yy>=0 && yy<size) binary.data[(yy*size+xx)*4+3]=255
+    }
+  }
+  for(let i=3;i<binary.data.length;i+=4) binary.data[i]=binary.data[i]===255 ?255:0
   output.putImageData(binary,0,0)
   const paper=canvas(), lines=paper.getContext('2d')
   lines.fillStyle='#fff'

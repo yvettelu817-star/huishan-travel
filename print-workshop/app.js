@@ -1,4 +1,4 @@
-import { editPattern } from './ai-pattern.js?v=consent-v1'
+import { editPattern } from './ai-pattern.js?v=bold-v1'
 import { corners, validCorners, rectify } from './perspective.js?v=trace-outline'
 import { readStops, writeStop } from '../journey-data.js'
 import { openCamera, stopCamera, capturePhoto } from '../pine-diary/camera.js'

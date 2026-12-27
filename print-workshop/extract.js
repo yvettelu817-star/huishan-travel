@@ -283,7 +283,7 @@ export function extractPattern(image, simplification=0, profile) {
   })
   if(!paths.length)return null
   const short=paths.filter(path=>path.length<Math.max(best.width,best.height)*.085).length
-  if(paths.length>45 && short/paths.length>.72) return null
+  if(paths.length>80 && short/paths.length>.86) return null
   const mask=canvas(640,640)
   const output=mask.getContext('2d')
   const ratio=540/Math.max(best.width,best.height)

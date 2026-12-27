@@ -1,7 +1,7 @@
 import { retrievePattern } from './retrieval.js?v=motif-confirm'
 import { corners, validCorners, rectify } from './perspective.js?v=trace-outline'
 import { readStops, writeStop } from '../journey-data.js'
-import { signature, extractPattern, identify } from './extract.js?v=openwork'
+import { signature, extractPattern, identify } from './extract.js?v=openwork-v2'
 import { openCamera, stopCamera, capturePhoto } from '../pine-diary/camera.js'
 import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=pattern-coverage'
 import { collection } from './storage.js?v=new-round'

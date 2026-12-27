@@ -1,7 +1,7 @@
 import { retrievePattern } from './retrieval.js?v=motif-confirm'
 import { corners, validCorners, rectify } from './perspective.js?v=trace-outline'
 import { readStops, writeStop } from '../journey-data.js'
-import { signature, extractPattern, identify } from './extract.js?v=motif-confirm'
+import { signature, extractPattern, identify } from './extract.js?v=openwork'
 import { openCamera, stopCamera, capturePhoto } from '../pine-diary/camera.js'
 import { makeCanvas, patternMask, createCoverage, inks, papers, stamp, transferPrint, rubbedImpression, tintedMask, paperSurface, paperImages } from './printing.js?v=pattern-coverage'
 import { collection } from './storage.js?v=new-round'
@@ -299,12 +299,12 @@ function confirmPhoto(photo,cropped,level,retrieval) {
       byId('simplify').disabled=level>=3
       const extracted=extractPattern(cropped,level,retrieval.profile)
       if(!extracted) {
-        byId('line-caption').textContent='未找到清晰完整的纹样'
-        byId('pattern-status').textContent='请点「重新裁剪」，只保留一个完整纹样。翻拍时可裁掉箭头、文字和相邻图案。'
+        byId('line-caption').textContent='暂未提取到清晰图案'
+        byId('pattern-status').textContent='检测到的边缘不足以形成完整纹样。请重新裁剪，让雕花占满取景框，避开周围墙面。'
         return
       }
       const match=cards.find(card=>card.id===identify(extracted.signature,references))
-      const title=retrieval.tag??match?.title??'自定义纹样'
+      const title=extracted.method==='openwork' ? '镂空纹样' : retrieval.tag??match?.title??'自定义纹样'
       const mask=new Image()
       mask.src=extracted.mask
       await mask.decode()
@@ -318,7 +318,7 @@ function confirmPhoto(photo,cropped,level,retrieval) {
       kind.hidden=false
       byId('pattern-large').src=extracted.linework
       byId('pattern-preview').hidden=false
-      const needsReview=extracted.complexity==='complex' && level===0 && !retrieval.tag
+      const needsReview=extracted.complexity==='complex' && level===0
       byId('pattern-status').textContent=needsReview ? detailHint : '请核对线稿。可重新裁剪并拖动四角校正透视，黑色线条会印在纸上。'
       const card={id:'photo',title,photoDerived:true,pattern:{
         original:photo.original,cropped:cropped.toDataURL('image/png'),linework:extracted.linework,

@@ -62,7 +62,7 @@ function blurred(source,w,h,radius) {
   })
 }
 
-function components(mask,w,h,minArea,centered) {
+function components(mask,w,h,minArea,centered,apertures=false) {
   const labels=new Int32Array(mask.length)
   const queue=new Int32Array(mask.length)
   const groups=[]
@@ -88,7 +88,7 @@ function components(mask,w,h,minArea,centered) {
     const seam=Math.min(width,height)<.14*Math.max(width,height)
     const valid=length>=minArea && Math.max(width,height)>=8 && length<mask.length*.34 &&
       !(touches && (centered || seam)) && !(centered && seam && length<width*height*.48)
-    groups.push({id,length,left,right,top,bottom,width,height,valid})
+    groups.push({id,length,left,right,top,bottom,width,height,valid:valid && (!apertures || (!touches && !seam && length>=width*height*.34 && length<mask.length*.09))})
   }
   let selected=groups.filter(group=>group.valid)
   if(centered && selected.length) {
@@ -175,6 +175,57 @@ function trace(mask,w,level) {
   return paths
 }
 
+// Look for a cluster of real apertures: broad, dark, enclosed patches surrounded
+// by brighter stone. Their area tells us more than the stone's surface gradients.
+function openwork(fine,lighting,w,h,level) {
+  const dark=new Uint8Array(w*h)
+  for(let y=4;y<h-4;y++) for(let x=4;x<w-4;x++) {
+    const i=y*w+x
+    if(fine[i]<lighting[i]*.65 && lighting[i]-fine[i]>22) dark[i]=1
+  }
+  const holes=components(dark,w,h,Math.max(48,Math.round(w*h*(.0008+level*.0003))),false,true)
+  if(!holes || holes.count<4 || holes.count>24 || holes.width<w*.28 || holes.height<h*.23 ||
+    holes.area/(holes.width*holes.height)<.11 || holes.area/(holes.width*holes.height)>.63) return null
+  // Close small chips in the apertures and print clean, evenly weighted rims.
+  const smoothed=blurred(holes.mask,w,h,2)
+  const solid=Uint8Array.from(smoothed,value=>Number(value>=.48))
+  const rim=blurred(solid,w,h,1+Math.floor(level/2))
+  const raw=canvas(w,h)
+  const ctx=raw.getContext('2d')
+  const pixels=ctx.createImageData(w,h)
+  for(let i=0;i<rim.length;i++) {
+    if(rim[i]>.06 && rim[i]<.94) pixels.data[i*4+3]=255
+  }
+  ctx.putImageData(pixels,0,0)
+  const mask=canvas(640,640), output=mask.getContext('2d')
+  const ratio=540/Math.max(holes.width,holes.height)
+  output.drawImage(raw,(640-holes.width*ratio)/2-holes.left*ratio,
+    (640-holes.height*ratio)/2-holes.top*ratio,w*ratio,h*ratio)
+  const binary=output.getImageData(0,0,640,640)
+  const runs=[]
+  for(let y=0;y<640;y++) {
+    let start=-1
+    for(let x=0;x<=640;x++) {
+      const i=(y*640+x)*4+3
+      const on=x<640 && binary.data[i]>=128
+      if(x<640) binary.data[i]=on?255:0
+      if(on && start<0) start=x
+      if(!on && start>=0) {
+        runs.push(`M${start} ${y+.5}h${x-start}`)
+        start=-1
+      }
+    }
+  }
+  if(!runs.length) return null
+  output.putImageData(binary,0,0)
+  const linework=canvas(640,640), lines=linework.getContext('2d')
+  lines.fillStyle='#fff'
+  lines.fillRect(0,0,640,640)
+  lines.drawImage(mask,0,0)
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path fill="none" stroke="black" d="${runs.join('')}"/></svg>`
+  return {mask:mask.toDataURL('image/png'),linework:linework.toDataURL('image/png'),signature:signature(mask),svg,complexity:'medium',method:'openwork'}
+}
+
 export function extractPattern(image, simplification=0, profile) {
   const organic=profile==='organic'
   const scale=360/Math.max(image.width,image.height)
@@ -190,6 +241,8 @@ export function extractPattern(image, simplification=0, profile) {
   const fine=blurred(gray,w,h,1+Math.floor(simplification/2))
   const structure=blurred(fine,w,h,2+simplification)
   const lighting=blurred(fine,w,h,Math.max(8,Math.round(Math.min(w,h)*.075)))
+  const aperturePattern=openwork(fine,lighting,w,h,simplification)
+  if(aperturePattern) return aperturePattern
   const candidates=[]
   for(const mode of ['line','relief']) for(const sign of [-1,1]) {
     if(mode==='line' && sign===1) continue
@@ -229,6 +282,8 @@ export function extractPattern(image, simplification=0, profile) {
     return !(horizontal && nearEdgeY || vertical && nearEdgeX)
   })
   if(!paths.length)return null
+  const short=paths.filter(path=>path.length<Math.max(best.width,best.height)*.085).length
+  if(paths.length>45 && short/paths.length>.72) return null
   const mask=canvas(640,640)
   const output=mask.getContext('2d')
   const ratio=540/Math.max(best.width,best.height)

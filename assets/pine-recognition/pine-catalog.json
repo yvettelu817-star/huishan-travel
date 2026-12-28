@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "trees": [
+    {
+      "treeId": "greeting-pine",
+      "name": "迎客松",
+      "location": "玉屏楼一带",
+      "coordinates": null,
+      "description": "生长于玉屏楼附近的黄山名松。",
+      "visualFeatures": [
+        "一侧长枝横向伸展",
+        "树冠向外展开",
+        "树体与近旁岩壁的位置关系"
+      ],
+      "stationIds": [
+        "greeting-pine"
+      ],
+      "referenceImages": [
+        {
+          "path": "/assets/pine-recognition/famous-pines/greeting-pine/53167644.webp",
+          "id": 53167644,
+          "title": "File:迎客松 - panoramio.jpg",
+          "author": "江上清风1961",
+          "source": "https://commons.wikimedia.org/?curid=53167644",
+          "license": "CC BY 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+          "changes": "等比缩小并转为 WebP"
+        },
+        {
+          "path": "/assets/pine-recognition/famous-pines/greeting-pine/58669125.webp",
+          "id": 58669125,
+          "title": "File:迎客松 Welcome Pine - panoramio.jpg",
+          "author": "lienyuan lee",
+          "source": "https://commons.wikimedia.org/?curid=58669125",
+          "license": "CC BY 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+          "changes": "等比缩小并转为 WebP"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "treeId": "black-tiger",
+      "name": "黑虎松",
+      "location": "北海至黑虎松一带",
+      "coordinates": null,
+      "description": "可在黄山北海附近步道观察的名松。",
+      "visualFeatures": [
+        "粗直主干",
+        "上部树冠宽而层叠",
+        "较低一侧枝条明显向外延展"
+      ],
+      "stationIds": [
+        "black-tiger"
+      ],
+      "referenceImages": [
+        {
+          "path": "/assets/pine-recognition/famous-pines/black-tiger/53368909.webp",
+          "id": 53368909,
+          "title": "File:黑虎松 - Black Tiger Pine - 2010.05 - panoramio.jpg",
+          "author": "rheins",
+          "source": "https://commons.wikimedia.org/?curid=53368909",
+          "license": "CC BY 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+          "changes": "等比缩小并转为 WebP"
+        },
+        {
+          "path": "/assets/pine-recognition/famous-pines/black-tiger/111297831.webp",
+          "id": 111297831,
+          "title": "File:Black Tiger Pine, 2021-10-17.jpg",
+          "author": "Siyuwj",
+          "source": "https://commons.wikimedia.org/?curid=111297831",
+          "license": "CC BY-SA 4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+          "changes": "等比缩小并转为 WebP"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "treeId": "linked-pines",
+      "name": "连理松",
+      "location": "始信峰一带",
+      "coordinates": null,
+      "description": "始信峰景区的名松。",
+      "visualFeatures": [
+        "相邻主干的汇合与分叉位置",
+        "两侧分枝层次",
+        "整体树冠与双干比例"
+      ],
+      "stationIds": [
+        "linked-pines"
+      ],
+      "referenceImages": [
+        {
+          "path": "/assets/pine-recognition/famous-pines/linked-pines/53368885.webp",
+          "id": 53368885,
+          "title": "File:连理松 - Couple Pine - 2010.05 - panoramio.jpg",
+          "author": "rheins",
+          "source": "https://commons.wikimedia.org/?curid=53368885",
+          "license": "CC BY 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+          "changes": "等比缩小并转为 WebP"
+        },
+        {
+          "path": "/assets/pine-recognition/famous-pines/linked-pines/53169831.webp",
+          "id": 53169831,
+          "title": "File:黄山名松-连理松 - panoramio.jpg",
+          "author": "江上清风1961",
+          "source": "https://commons.wikimedia.org/?curid=53169831",
+          "license": "CC BY 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+          "changes": "等比缩小并转为 WebP"
+        }
+      ],
+      "enabled": true
+    }
+  ],
+  "controls": [
+    {
+      "path": "/assets/pine-recognition/ordinary-pines/204256838.webp",
+      "id": 204256838,
+      "title": "File:Pinus sylvestris, Gräsantörmä, Espoo, Finland.jpg",
+      "author": "Alex Sosnovshchenko",
+      "source": "https://commons.wikimedia.org/?curid=204256838",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "changes": "等比缩小并转为 WebP",
+      "label": "对照图：芬兰的欧洲赤松，非黄山候选名松"
+    },
+    {
+      "path": "/assets/pine-recognition/non-pines/36880934.webp",
+      "id": 36880934,
+      "title": "File:Acer palmatum, Kamo Shrine, Sendai, Japan.JPG",
+      "author": "Mizu basyo",
+      "source": "https://commons.wikimedia.org/?curid=36880934",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "changes": "等比缩小并转为 WebP",
+      "label": "对照图：日本鸡爪槭，非松树"
+    }
+  ]
+}

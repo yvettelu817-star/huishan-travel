@@ -1,6 +1,7 @@
+import { pineConsent, enablePineUpload, recognizePine } from './pine-diary/recognition.js?v=pine-vision'
 import { readStops } from './journey-data.js'
 import { stages, createObservationRound } from './pine-diary/observation.js?v=one-question'
-import { famousPines, openCamera, stopCamera, capturePhoto, readPhoto, pineFromCheckIn } from './pine-diary/camera.js?v=on-device'
+import { famousPines, openCamera, stopCamera, capturePhoto, readPhoto } from './pine-diary/camera.js?v=on-device'
 import { listPatrolRecords, savePatrolRecord } from './pine-diary/records.js?v=one-question'
 
 const game = document.querySelector('#patrol')
@@ -32,6 +33,7 @@ const buttonArt = new Set(['start','history','map','healthy','abnormal','save'])
 const button = (label, id, style='') => `<button type="button" id="${id}" class="${style}${buttonArt.has(id) ? ' painted-button' : ''}">${buttonArt.has(id) ? art('btn-'+id,label) : label}</button>`
 const titleArt = { '守松日记':'diary', '松针观察':'needles', '树枝观察':'branches', '树皮观察':'bark', '名松地图':'map' }
 const wire = (id, fn) => byId(id).addEventListener('click', fn)
+let pineRequest
 let stream, cameraEpoch = 0, facing = 'environment', pendingPhoto, draft, round, feedbackTimer
 
 function releaseCamera() {
@@ -40,6 +42,8 @@ function releaseCamera() {
   stream = null
 }
 function screen(name, title, body, back = cover) {
+  pineRequest?.abort()
+  pineRequest=null
   releaseCamera()
   clearTimeout(feedbackTimer)
   game.dataset.screen = name
@@ -121,39 +125,59 @@ function confirmPhoto(photo) {
   const dialog = byId('recognition')
   if (!dialog || dialog.open || pendingPhoto) return
   pendingPhoto = photo
-  const pine = pineFromCheckIn(readStops()['greeting-pine']?.time ? 'greeting-pine' : null)
+  releaseCamera()
+  const request=new AbortController()
+  pineRequest=request
   dialog.innerHTML = `<h2 id="recognition-title">本轮巡护对象</h2>
     <img class="photo" alt="本轮拍摄的照片"><p id="recognition-status" role="status"></p>
-    <p id="confirm-error" role="status"></p>
+    <p id="confirm-error" role="status"></p>${pineConsent()}
     ${button('开始检查','inspect','primary')}${button('重新拍摄','retake','text')}`
   dialog.querySelector('img').src = photo
   byId('inspect').hidden = true
   wire('retake', () => dialog.close())
   dialog.addEventListener('close', () => {
-      pendingPhoto = null
+    request.abort()
+    pendingPhoto = null
+    if(dialog.isConnected) camera()
   }, { once:true })
   dialog.showModal()
-  byId('recognition-status').textContent = pine
-    ? pine.name + ' · 根据本轮打卡地点确认'
-    : '未找到本轮打卡地点，请从路线页打卡后再试。'
-  if (!pine) return
-  byId('inspect').hidden = false
-  wire('inspect', async () => {
-    const inspect = byId('inspect')
-    inspect.disabled = true
+  enablePineUpload(dialog,async ()=>{
+    const status=byId('recognition-status')
+    status.textContent='正在寻找松树特征并匹配名松……'
+    const stationId=['greeting-pine','black-tiger','linked-pines']
+      .filter(id=>readStops()[id]?.time).sort((a,b)=>new Date(readStops()[b].time)-new Date(readStops()[a].time))[0]??null
     try {
-      const response = await fetch('./pine-diary/questions.json')
-      if (!response.ok) throw new Error('无法加载题库。')
-      const nextRound = createObservationRound(await response.json())
-      if (!dialog.open || !dialog.isConnected) return
-      draft = { id:crypto.randomUUID(), pineId:pine.id, pineName:pine.name, recognitionSource:'check-in', photo, patrolledAt:new Date().toISOString() }
-      round = nextRound
-      observe()
-    } catch (error) {
-      if (dialog.isConnected) {
-        byId('confirm-error').textContent = error.message
-        inspect.disabled = false
+      const result=await recognizePine(photo,{game:'patrol',stationId,signal:request.signal})
+      if(request.signal.aborted)return
+      if(result.classification!=='famous_pine') {
+        status.textContent=result.classification==='ordinary_pine'
+          ? '已识别到松树，但暂未匹配黄山名松，请根据名松地图寻找巡护对象。':result.message
+        return
       }
+      status.textContent=result.treeName+' · 待你确认'
+      byId('inspect').hidden=false
+      wire('inspect',async ()=>{
+        const inspect=byId('inspect')
+        if(inspect.disabled)return
+        inspect.disabled=true
+        try {
+          const response=await fetch('./pine-diary/questions.json',{signal:request.signal})
+          if(!response.ok)throw new Error('无法加载题库。')
+          const nextRound=createObservationRound(await response.json())
+          if(request.signal.aborted || !dialog.isConnected)return
+          draft={id:crypto.randomUUID(),pineId:result.treeId,pineName:result.treeName,stationId,
+            recognitionSource:'ai',recognition:result,identityConfirmed:true,photo,patrolledAt:new Date().toISOString()}
+          round=nextRound
+          observe()
+        } catch(error) {
+          if(!request.signal.aborted) {
+            byId('confirm-error').textContent=error.message
+            inspect.disabled=false
+          }
+        }
+      })
+    } catch(error) {
+      if(!request.signal.aborted)status.textContent=error.message
     }
   })
 }
@@ -218,6 +242,7 @@ function writeDiary() {
   screen('write','守松日记',`<div class="notebook">${recordMarkup()}
     <span class="writer">${art('xiaobu-diary','小布')}</span>
     <label class="painted-label" for="diary-note">${art('label-note','我的守松日记')}</label>
+    <p class="print-hint">观察成绩来自科普题库模拟练习。</p>
     <textarea id="diary-note" maxlength="2000" placeholder="今天在山间发现了什么？"></textarea>
     <p id="save-status" role="status"></p>${button('完成记录','save','primary')}</div>
     <dialog id="success" aria-labelledby="success-title"><h2 id="success-title">✓ 巡护完成！</h2>
@@ -309,8 +334,8 @@ async function map() {
     byId('map-nodes').append(node)
   }
 }
-window.addEventListener('pagehide', releaseCamera)
+window.addEventListener('pagehide',()=>{pineRequest?.abort();releaseCamera()})
 window.addEventListener('pageshow', event => {
-  if (event.persisted && game.dataset.screen === 'camera') void startPreview()
+  if (event.persisted && game.dataset.screen === 'camera') camera()
 })
 cover()

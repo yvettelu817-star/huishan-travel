@@ -1,5 +1,7 @@
-import { inkUnlocked } from '../journey-data.js'
-import { inkQuality, readInkCollection, saveInk } from './records.js'
+import { readPhoto } from '../pine-diary/camera.js'
+import { pineConsent, enablePineUpload, recognizePine } from '../pine-diary/recognition.js?v=pine-vision'
+import { inkUnlocked, readStops } from '../journey-data.js'
+import { inkQuality, readInkCollection, saveInk, claimPineBranch, usePineBranch } from './records.js?v=pine-vision'
 
 const game = document.querySelector('#ink-game')
 const standalone = matchMedia('(display-mode: standalone)')
@@ -37,7 +39,6 @@ const titles = {
   gild:'打磨上色', result:'制墨完成', map:'名松地图', collection:'我的墨谱'
 }
 const molds = { pine:'迎客松', huizhou:'徽州印', cloud:'云海纹' }
-const photos = { famous:'迎客松', ordinary:'普通松树' }
 const origins = { profile:'../#profile', station:'../#station/south-gate' }
 const origin = origins[new URLSearchParams(location.search).get('from')] ?? '../#route'
 const sceneNames = { cover:'cover-full', map:'library', collection:'library', polish:'finish', gild:'finish' }
@@ -45,7 +46,6 @@ let current
 let lifetime
 let attempt
 let cameraStream
-let photoUrl
 let sound
 
 const asset = (type, name, extension = type === 'photos' ? 'webp' : 'png') => `./art/${type}/${name}.${extension}`
@@ -57,16 +57,11 @@ const byId = id => document.getElementById(id)
 const on = (target, type, handler) => target.addEventListener(type, handler, { signal:lifetime.signal })
 const activate = (id, handler) => on(byId(id), 'click', handler)
 const progress = (label = '进度') => `<progress max="100" value="0" aria-label="${label}"></progress>`
-const material = () => attempt.famous ? '上等松烟料' : '下等松烟料'
+const material = () => attempt.famous ? '上等松枝' : '下等松枝'
 
 function stopCamera() {
   cameraStream?.getTracks().forEach(track => track.stop())
   cameraStream = null
-}
-
-function clearPhoto() {
-  if (photoUrl) URL.revokeObjectURL(photoUrl)
-  photoUrl = null
 }
 
 function wait(ms, callback) {
@@ -101,7 +96,6 @@ function screen(id, markup) {
   lifetime = new AbortController()
   if (id !== 'camera') {
     stopCamera()
-    clearPhoto()
   }
   current = id
   game.dataset.stage = id
@@ -164,19 +158,17 @@ function showCamera() {
   const status = byId('camera-status')
   const file = byId('photo')
   const capture = byId('capture')
-  const accept = blob => {
-    if (!blob || current !== 'camera') return
-    clearPhoto()
-    const candidate = URL.createObjectURL(blob)
-    photoUrl = candidate
-    const preview = new Image()
-    preview.onload = () => {
-      if (current === 'camera' && photoUrl === candidate) recognize()
-    }
-    preview.onerror = () => {
-      if (current === 'camera' && photoUrl === candidate) status.textContent = '照片无法读取，请重新拍摄或选择'
-    }
-    preview.src = candidate
+  let preparing=false
+  const accept = async blob => {
+    if (!blob || current !== 'camera' || preparing || byId('recognition').open) return
+    preparing=true
+    const signal=lifetime.signal
+    try {
+      const photo=await readPhoto(blob)
+      if(!signal.aborted) recognize(photo)
+    } catch {
+      if(!signal.aborted) status.textContent='照片无法读取，请重新拍摄或选择。'
+    } finally { preparing=false }
   }
   for (const input of [file,capture]) on(input, 'change', () => {
     accept(input.files[0])
@@ -209,19 +201,61 @@ function showCamera() {
   })
 }
 
-function recognize() {
-  attempt.famous = Math.random() < .5
+function recognize(photo) {
   stopCamera()
-  const dialog = byId('recognition')
-  const name = attempt.famous ? photos.famous : photos.ordinary
-  dialog.innerHTML = `<h2 id="recognition-title">${attempt.famous ? '发现名松！' : '发现松树！'}</h2>
-    ${attempt.famous ? '<div class="stars" aria-hidden="true">★★★</div>' : ''}
-    <img class="photo" src="${photoUrl}" alt="本次拍摄的松树">
-    <h3>${name}</h3>
-    <div class="reward">${image('soot-dish')}<span><strong>${material()} ×1</strong><small>已获得虚拟制墨材料</small></span></div>
-    ${button('收下材料','collect','dark')}`
-  activate('collect', showSmoke)
-  if (!dialog.open) dialog.showModal()
+  const dialog=byId('recognition')
+  const request=new AbortController()
+  const cancel=()=>request.abort()
+  lifetime.signal.addEventListener('abort',cancel,{once:true})
+  dialog.addEventListener('close',()=>{
+    lifetime.signal.removeEventListener('abort',cancel)
+    cancel()
+    if(dialog.isConnected && current==='camera') showCamera()
+  },{once:true})
+  const preview='<img class="photo" alt="本次拍摄的松树">'
+  dialog.innerHTML=`<h2 id="recognition-title">确认照片</h2>${preview}
+    <p id="pine-result" role="status"></p>${pineConsent()}${button('重新拍摄','retake','dark')}`
+  dialog.querySelector('img').src=photo
+  activate('retake',()=>dialog.close())
+  dialog.showModal()
+  enablePineUpload(dialog,async ()=>{
+    const status=byId('pine-result')
+    status.textContent='正在寻找松树特征并匹配名松……'
+    try {
+      const result=await recognizePine(photo,{game:'ink',
+        stationId:readStops()['greeting-pine']?.time?'greeting-pine':'bright-summit',signal:request.signal})
+      if(request.signal.aborted)return
+      if(!['famous_pine','ordinary_pine'].includes(result.classification)) {
+        status.textContent=result.message
+        return
+      }
+      const famous=result.classification==='famous_pine'
+      dialog.innerHTML=`<h2 id="recognition-title">${famous?'发现名松！':'发现松树！'}</h2>
+        ${famous?'<div class="stars" aria-hidden="true">★★★</div>':''}
+        ${preview}<h3></h3><p id="pine-result" role="status"></p>
+        <div class="reward">${image('soot-dish')}<span><strong>${famous?'上等松枝':'下等松枝'} ×1</strong>
+        <small>虚拟制墨材料，请勿采折实景松枝</small></span></div>
+        ${button('收下材料','collect','dark')}${button('重新拍摄','retake')}`
+      dialog.querySelector('img').src=photo
+      dialog.querySelector('h3').textContent=result.treeName??'普通松树'
+      activate('retake',()=>dialog.close())
+      activate('collect',()=>{
+        const collect=byId('collect')
+        collect.disabled=true
+        try {
+          const branch=claimPineBranch(attempt.id,result)
+          attempt.famous=branch.grade==='high'
+          attempt.treeId=branch.treeId
+          showSmoke()
+        } catch {
+          byId('pine-result').textContent='暂时无法保存材料，请重试。'
+          collect.disabled=false
+        }
+      })
+    } catch(error) {
+      if(!request.signal.aborted)status.textContent=error.message
+    }
+  })
 }
 
 function showSmoke() {
@@ -229,6 +263,8 @@ function showSmoke() {
     <div class="smoke-effects" data-prop>${image('flame','flame')}${image('smoke','smoke-wisp')}</div>
     ${panel(`<strong id="smoke-hint">点击灯芯，开始点烟</strong><p>集烟进度 <b id="smoke-value">0%</b></p>${progress('集烟进度')}`)}`)
   activate('wick', () => {
+    try { usePineBranch(attempt.id) }
+    catch { byId('smoke-hint').textContent='暂时无法使用松枝，请重试。'; return }
     byId('wick').disabled = true
     game.classList.add('burning')
     lifetime.signal.addEventListener('abort', () => game.classList.remove('burning'), { once:true })
@@ -635,6 +671,7 @@ function makeResult() {
     image:new URL(asset('props', attempt.mold+'-gold'), location.href).pathname,
     mold:attempt.mold,
     rawMaterial:material(),
+    pineId:attempt.treeId??null,
     hammerAccuracy:attempt.hits / attempt.clicks,
     craft: {
       mixed:attempt.mixed,
@@ -718,5 +755,11 @@ function showCollection() {
   renderPage()
 }
 
-window.addEventListener('pagehide',stopCamera)
+window.addEventListener('pagehide',()=>{
+  if(current==='camera') lifetime?.abort()
+  stopCamera()
+})
+window.addEventListener('pageshow',event=>{
+  if(event.persisted && current==='camera') showCamera()
+})
 showCover()
